@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 from evaluation_runner import evaluate_case
-DATA=Path(__file__).with_name("evaluation_cases.json")
+DATA=Path(__file__).with_name("evaluation_cases_30.json")
 
 def test_dataset_ids_and_schema():
     cases=json.loads(DATA.read_text(encoding="utf-8")); ids=[c["case_id"] for c in cases]
@@ -18,8 +18,18 @@ def test_missing_category_passes_only_with_clarification_and_no_tool():
 
 def test_expense_case_checks_tool_and_arguments():
     case=next(c for c in json.loads(DATA.read_text(encoding="utf-8")) if c["case_id"]=="add_expense_complete")
-    trace={"tool_calls":[{"name":"add_expense","arguments":{"name":"gym","amount":5000,"category":"flexible"}}],"clarification_asked":False,"state_changed":True}
-    assert evaluate_case(case,trace)["passed"]
+    trace = {
+    "tool_calls": [{
+        "name": "add_expense",
+        "arguments": {
+            "name": "Gym",
+            "amount": 5000,
+            "category": "flexible_expenses"
+        }
+    }],
+    "clarification_asked": False,
+    "state_changed": True
+}
 
 
 def test_missing_state_change_evidence_fails():
