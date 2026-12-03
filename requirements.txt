@@ -2,9 +2,10 @@ streamlit==1.66.1
 openai==3.35.1
 python-dotenv
 mcp==2.3.0
+pandas
 
 # FastAPI backend
 fastapi==0.165.0
 uvicorn==0.54.0
 pydantic==2.14.1
-httpx == 0.29.0
+httpx==0.29.0
