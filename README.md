@@ -1,138 +1,285 @@
 # Agentic Financial Planning & Simulation
 
-An AI-powered financial planning agent that helps users understand what they can afford, simulate hypothetical financial decisions, and compare their long-term impact on cash flow and savings. Built with Python, Streamlit, the OpenAI API, and the Model Context Protocol (MCP), the application combines conversational AI with structured financial tools and deterministic simulation logic.
+An AI-powered financial planning assistant that helps users understand affordability, model hypothetical financial decisions, and compare their projected impact on cash flow and savings. The project combines a conversational agent with structured financial tools and deterministic Python-based calculations and simulations.
+
+The application provides a Streamlit interface, an MCP-based financial tool layer, and a separate FastAPI REST API. Docker and Docker Compose are included for running the frontend and API as containers.
 
 ## Features
 
-### 1. Conversational Financial Assistant
-- Interact with the financial assistant using natural-language requests.
-- Let the agent select and invoke appropriate financial tools based on the user's request.
-- Translate financial questions into structured calculations and scenario simulations.
+### Conversational financial assistant
+- Ask financial questions and make requests using natural language.
+- Use an OpenAI-powered agent to interpret requests and select relevant financial tools.
+- Maintain conversational context through OpenAI response IDs.
 
-### 2. Financial Profile Management
-- **`get_profile`** — Retrieve the financial profile, including income, expenses, savings, savings goals, and minimum buffer.
-- **`set_profile`** — Update the financial profile through the agent's tool interface.
+### Financial profile and expense management
+- Create, retrieve, and update a financial profile containing income, savings, expenses, savings goals, and a minimum savings buffer.
+- Add expenses under the supported expense categories.
+- Work with fixed, essential, flexible, and other expenses.
 
-### 3. Expense Management
-- **`add_expense`** — Add an expense to the financial profile.
-- Organize expenses into the categories supported by the application's financial model.
+### Financial events and simulations
+- Add, update, and remove planned financial events.
+- Model recurring expenses, one-time expenses, and income or percentage changes.
+- Simulate the current saved scenario or evaluate a hypothetical scenario without saving it.
+- Project monthly cash flow and savings over a selected time horizon.
 
-### 4. Financial Event Management
-- **`add_event`** — Add a planned financial event, such as a new EMI or a one-time purchase.
-- **`update_event`** — Modify an existing financial event.
-- **`remove_event`** — Remove a planned event from the scenario.
+### Scenario comparison and affordability
+- Compare alternative financial scenarios over a selected period.
+- Estimate an affordable additional monthly commitment while accounting for the configured savings goal and minimum buffer.
+- Examine how changes such as a new EMI, a large purchase, a salary reduction, or a rent increase may affect projected savings.
 
-### 5. Financial Simulation
-- **`simulate_current_scenario`** — Simulate the current financial scenario and examine its projected outcomes.
-- **`simulate`** — Evaluate a hypothetical financial decision and estimate its impact on monthly cash flow and savings over time.
+### Voice interaction
+- Accept voice input through audio transcription.
+- Provide browser-based speech output with Hindi and English language detection, subject to the voices available in the user's browser/device.
 
-### 6. Scenario Comparison
-- **`compare`** — Compare alternative financial scenarios over a selected time horizon to understand how different decisions affect projected savings and financial goals.
+## Architecture
 
-### 7. Affordability Analysis
-- **`find_limit`** — Estimate an affordable additional monthly EMI while considering the configured savings goal and minimum savings buffer.
+```text
+                 +---------------------------+
+                 |       Streamlit UI         |
+                 |  Profile + AI Assistant    |
+                 +-------------+-------------+
+                               |
+                               v
+                 +---------------------------+
+                 |  Financial Agent / MCP    |
+                 |  Tool calls and routing   |
+                 +-------------+-------------+
+                               |
+                               v
+                 +---------------------------+
+                 |      Financial Engine     |
+                 | Calculations, simulation, |
+                 | comparison and models     |
+                 +---------------------------+
 
-### 8. MCP-Powered Tool Integration
-The application exposes **10 financial-planning tools** through the MCP Python SDK, allowing the conversational agent to interact with structured financial operations rather than relying solely on free-form language-model responses.
+                 Separate REST API entry point
 
-### 9. Scenario-Based Financial Planning
-- Explore the effects of recurring financial commitments and one-time expenses.
-- Examine how changes in income or expenses can affect projected savings.
-- Compare financial alternatives before making a commitment.
-- Identify potential shortfalls against monthly savings goals.
+                 +---------------------------+
+                 |        FastAPI API        |
+                 |       /health, /chat      |
+                 +-------------+-------------+
+                               |
+                               v
+                    Financial Agent / Engine
+```
 
-### 10. Interactive Web Application
-- Use a Streamlit-based conversational interface.
-- View financial calculations and simulation results without needing to run Python scripts manually.
-- Access the deployed application through the project's live demo link.
+The Streamlit application currently invokes the MCP financial tools directly. FastAPI is a separate REST entry point that calls the same agent logic; the Streamlit UI is not currently configured as a client of the FastAPI service.
 
 ## Technology Stack
 
-- **Python** — Financial calculations, simulation logic, and application backend.
+- **Python 3.13** — Application logic, financial calculations, and simulation.
 - **Streamlit** — Interactive web interface.
-- **OpenAI API (GPT-5-mini)** — Natural-language interaction and agent-driven tool use.
-- **Model Context Protocol (MCP) Python SDK** — Structured integration between the agent and its financial tools.
-- **GitHub** — Source control and public repository hosting.
-- **Streamlit Community Cloud** — Application deployment.
+- **FastAPI** — REST API layer.
+- **Uvicorn** — ASGI server for FastAPI.
+- **OpenAI API (GPT-5-mini)** — Natural-language understanding and agent-driven tool use.
+- **MCP Python SDK** — Structured access to financial tools.
+- **Pydantic** — API request and response validation.
+- **Pandas** — Financial profile and expense-table handling.
+- **Pytest** — Automated unit and application tests.
+- **Docker** — Containerization.
+- **Docker Compose** — Running the Streamlit and FastAPI services together.
+- **Git and GitHub** — Version control and source hosting.
 
-## The 10 MCP Tools
+## MCP Financial Tools
+
+The agent uses the following 10 tools:
 
 | Tool | Purpose |
 |---|---|
 | `get_profile` | Retrieve the current financial profile |
-| `set_profile` | Update the financial profile |
-| `add_expense` | Add a financial expense |
-| `add_event` | Create a planned financial event |
+| `set_profile` | Create or replace the financial profile |
+| `add_expense` | Add an expense to the profile |
+| `add_event` | Save a planned financial event |
 | `update_event` | Update an existing event |
-| `remove_event` | Remove an existing event |
-| `simulate_current_scenario` | Simulate the current scenario |
+| `remove_event` | Remove a saved event |
+| `simulate_current_scenario` | Simulate the saved financial scenario |
 | `simulate` | Simulate a hypothetical scenario |
 | `compare` | Compare alternative scenarios |
-| `find_limit` | Calculate an affordability limit |
+| `find_limit` | Estimate an affordable additional monthly commitment |
+
+## FastAPI
+
+The FastAPI application is defined in `api/main.py`.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/health` | Health check |
+| `POST` | `/chat` | Send a message to the financial agent |
+
+The `POST /chat` endpoint accepts a JSON request with a required `message` and an optional `previous_response_id`. It returns the agent's `answer` and an optional `response_id`.
+
+Interactive API documentation is available at:
+
+- Swagger UI: [http://localhost:8000/docs](http://localhost:8000/docs)
+- OpenAPI schema: [http://localhost:8000/openapi.json](http://localhost:8000/openapi.json)
+- Health check: [http://localhost:8000/health](http://localhost:8000/health)
 
 ## Project Structure
 
 ```text
 amazon-financial-agent/
 ├── app.py
+├── api/
+│   └── main.py
+├── pages/
+│   └── 2_AI_Financial_Assistant.py
+├── src/
+│   └── engine/
+│       ├── llm_agent.py
+│       ├── mcp_server.py
+│       ├── models.py
+│       ├── calculations.py
+│       ├── simulation.py
+│       ├── comparison.py
+│       ├── find_limit.py
+│       └── summary.py
+├── tests/
+│   ├── test_calculations.py
+│   ├── test_simulation.py
+│   └── test_evaluation_dataset.py
+├── evaluation_runner.py
+├── tests/evaluation_cases_30.json
+├── evaluation_traces.jsonl
 ├── requirements.txt
-├── LICENSE
-└── src/
-    └── engine/
-        ├── llm_agent.py
-        ├── mcp_server.py
-        ├── models.py
-        ├── calculations.py
-        ├── simulation.py
-        ├── comparison.py
-        ├── find_limit.py
-        └── summary.py
+├── Dockerfile
+├── compose.yaml
+└── .dockerignore
 ```
 
-## Setup and Run Locally
+## Run Locally with Python
 
-1. Clone the repository:
+### 1. Clone the repository
 
-   ```bash
-   git clone https://github.com/Abhilitcode/amazon-financial-agent.git
-   cd amazon-financial-agent
-   ```
+```bash
+git clone https://github.com/Abhilitcode/amazon-financial-agent.git
+cd amazon-financial-agent
+```
 
-2. Create and activate a Python environment.
+### 2. Create and activate a virtual environment
 
-3. Install the dependencies:
+For example, on Ubuntu / WSL:
 
-   ```bash
-   pip install -r requirements.txt
-   ```
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
 
-4. Configure your OpenAI API key using a local `.env` file or Streamlit Secrets. Never commit API keys to GitHub.
+### 3. Install dependencies
 
-5. Start the application:
+```bash
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+pip install pytest
+```
 
-   ```bash
-   streamlit run app.py
-   ```
+### 4. Configure the API key
+
+Create a local `.env` file in the project root and add your OpenAI API key:
+
+```env
+OPENAI_API_KEY=your_api_key_here
+```
+
+Keep `.env` private. Do not commit API keys or other secrets to GitHub.
+
+### 5. Start the Streamlit application
+
+```bash
+streamlit run app.py
+```
+
+Open [http://localhost:8501](http://localhost:8501).
+
+### 6. Start the FastAPI application
+
+In a separate terminal, activate the same virtual environment, navigate to the project directory, and run:
+
+```bash
+uvicorn api.main:app --host 0.0.0.0 --port 8000
+```
+
+Open [http://localhost:8000/docs](http://localhost:8000/docs) to explore and test the API.
+
+## Run with Docker Compose
+
+Docker and the Docker Compose plugin must be installed. Create the root `.env` file with your `OPENAI_API_KEY` before starting the services.
+
+Build the images and start both services:
+
+```bash
+docker compose up --build -d
+```
+
+The Compose configuration starts two containers:
+
+| Service | Container | Local URL |
+|---|---|---|
+| Streamlit | `financial-agent-streamlit` | [http://localhost:8501](http://localhost:8501) |
+| FastAPI | `financial-agent-api` | [http://localhost:8000/docs](http://localhost:8000/docs) |
+
+Useful Docker Compose commands:
+
+```bash
+# Start existing services in the background
+docker compose up -d
+
+# Rebuild images after code, dependency, or Dockerfile changes
+docker compose up --build -d
+
+# Check service/container status
+docker compose ps
+
+# Follow service logs
+docker compose logs -f
+
+# Stop and remove the Compose containers and network
+docker compose down
+```
+
+The Dockerfile builds the Python application image. The Compose file defines separate Streamlit and FastAPI services, each with its own startup command and exposed port. The root `.env` file is passed to the containers through Compose and is excluded from the Docker build context by `.dockerignore`.
+
+## Testing
+
+Run the automated test suite from the repository root:
+
+```bash
+python -m pytest -q
+```
+
+The project test suite was run successfully with **53 tests passing**.
+
+### Agent evaluation
+
+The repository also includes a 30-case evaluation dataset and a scoring script that checks recorded agent traces for expected tool selection, clarification behavior, required arguments, and whether a request should avoid mutating saved state.
+
+Run the scoring script with the recorded traces:
+
+```bash
+python evaluation_runner.py --dataset tests/evaluation_cases_30.json --traces evaluation_traces.jsonl
+```
+
+The recorded evaluation result was **28/30 (93.3%)**. This is a trace-based evaluation result, not a claim that every live model interaction passes. Two event-add scenarios were also checked manually in the Streamlit application: a recurring car EMI and a one-time laptop purchase.
 
 ## How It Works
 
-1. The user submits a financial question or request in natural language.
-2. The OpenAI-powered agent interprets the request and selects an appropriate tool.
-3. The MCP integration provides access to the application's financial operations.
-4. Python-based calculation and simulation modules process the profile and scenario assumptions.
-5. The agent presents the resulting affordability analysis, projected financial outcomes, or scenario comparison.
+1. The user enters a financial profile or submits a financial request through the Streamlit interface or FastAPI endpoint.
+2. The agent interprets the request and determines whether it needs to ask for clarification or call a financial tool.
+3. The MCP tool layer connects the agent to structured financial operations.
+4. The Python engine validates and processes the profile, expenses, and financial events.
+5. The simulation and comparison modules calculate projected cash flow and savings.
+6. The agent returns an explanation of the result.
 
-## Example Use Cases
+## Current Scope and Limitations
 
-- Find an affordable additional monthly EMI while maintaining a savings goal.
-- Simulate the impact of taking on a car loan.
-- Compare a lower EMI with a higher EMI over 12 months.
-- Explore how salary reductions or rent increases could affect savings.
-- Add, update, or remove planned financial events and examine their impact.
+- The application is a development project; it is not presented as a production-ready, multi-user financial platform.
+- Financial state is currently held in application process memory. Durable database persistence and user-specific state isolation have not been implemented.
+- The Streamlit interface and FastAPI API are independently runnable services; the Streamlit interface currently uses the MCP tools directly rather than sending requests through FastAPI.
+- Docker Compose runs both services locally. It does not by itself publish the application to the internet or provide cloud deployment.
+- Simulation results depend on the user-provided profile and assumptions and should be treated as illustrative.
 
-## Important Disclaimer
+## Disclaimer
 
-This application provides illustrative financial simulations for educational and planning purposes only. It does not provide professional financial, investment, lending, or tax advice. Results depend on the financial profile, configured assumptions, and simulation logic.
+This application provides illustrative financial simulations for educational and planning purposes only. It does not provide professional financial, investment, lending, or tax advice. Always verify assumptions and consult an appropriately qualified professional before making significant financial decisions.
 
 ## License
 
