@@ -269,14 +269,6 @@ The recorded evaluation result was **28/30 (93.3%)**. This is a trace-based eval
 5. The simulation and comparison modules calculate projected cash flow and savings.
 6. The agent returns an explanation of the result.
 
-## Current Scope and Limitations
-
-- The application is a development project; it is not presented as a production-ready, multi-user financial platform.
-- Financial state is currently held in application process memory. Durable database persistence and user-specific state isolation have not been implemented.
-- The Streamlit interface and FastAPI API are independently runnable services; the Streamlit interface currently uses the MCP tools directly rather than sending requests through FastAPI.
-- Docker Compose runs both services locally. It does not by itself publish the application to the internet or provide cloud deployment.
-- Simulation results depend on the user-provided profile and assumptions and should be treated as illustrative.
-
 ## Disclaimer
 
 This application provides illustrative financial simulations for educational and planning purposes only. It does not provide professional financial, investment, lending, or tax advice. Always verify assumptions and consult an appropriately qualified professional before making significant financial decisions.
