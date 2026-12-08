@@ -4,6 +4,18 @@ An AI-powered financial planning assistant that helps users understand affordabi
 
 The application provides a Streamlit interface, an MCP-based financial tool layer, and a separate FastAPI REST API. Docker and Docker Compose are included for running the frontend and API as containers.
 
+## Live Deployment
+
+The application is publicly hosted and can be accessed here:
+
+**[Open the Agentic Financial Planning & Simulation application](https://smart-finance-hub.duckdns.org)**
+
+The application is deployed on an AWS EC2 Ubuntu instance using Docker Compose. Nginx acts as a reverse proxy for the Streamlit frontend and FastAPI service. The custom domain is configured through DuckDNS, and HTTPS is enabled using Let's Encrypt and Certbot.
+
+For the complete setup walkthrough, including EC2 provisioning, Docker, Nginx, DNS, HTTPS configuration, troubleshooting, and useful commands, see the [AWS Deployment Guide](AWS_DEPLOYMENT_GUIDE.md).
+
+> **Usage note:** This is a public instance. AI requests use the API credentials configured by the project owner and may incur usage costs. Availability may vary.
+
 ## Features
 
 ### Conversational financial assistant
