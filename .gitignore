@@ -4,3 +4,9 @@ __pycache__/
 .env
 .vscode/
 .ipynb_checkpoints/
+.streamlit/secrets.toml
+
+# Live Supabase tests: test-account credentials and the temporary data snapshot
+.env.test
+.live_test_snapshot.json
+.live_test_snapshot.json.partial

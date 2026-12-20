@@ -4,10 +4,14 @@ import sys
 sys.path.insert(0, "src/engine")
 
 from mcp import Client, types
-from mcp_server import mcp
+from mcp_server import create_mcp_server
+from repository import InMemoryRepository
 
 
 async def main():
+    # One in-memory repository: a new, empty user for this script.
+    mcp = create_mcp_server(InMemoryRepository())
+
     async with Client(mcp) as client:
         tools = await client.list_tools()
         print("Available tools:", [tool.name for tool in tools.tools])
