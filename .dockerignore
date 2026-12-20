@@ -6,3 +6,9 @@ __pycache__/
 .git/
 .vscode/
 .ipynb_checkpoints/
+.streamlit/secrets.toml
+
+# Live Supabase tests: never copy credentials or the data snapshot into images
+.env.test
+.live_test_snapshot.json
+.live_test_snapshot.json.partial

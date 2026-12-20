@@ -18,6 +18,8 @@ sys.path.insert(0, str(ENGINE_PATH))
 # -------------------------------
 
 from llm_agent import chat, openai_client
+from supabase_config import SupabaseConfigError
+from supabase_repository import RepositoryError
 
 
 # -------------------------------
@@ -25,6 +27,19 @@ from llm_agent import chat, openai_client
 # -------------------------------
 
 from speech import transcribe_audio
+
+
+# -------------------------------
+# Require a signed-in user
+# -------------------------------
+
+from streamlit_auth import (
+    handle_repository_error,
+    open_user_repository,
+    require_login,
+)
+
+require_login()
 
 
 # -------------------------------
@@ -326,8 +341,10 @@ st.caption(
 if "chat_messages" not in st.session_state:
     st.session_state.chat_messages = []
 
-if "previous_response_id" not in st.session_state:
-    st.session_state.previous_response_id = None
+# The conversation ID itself is saved in the user's repository.
+# "conversation_started" is missing after every login (logging in clears
+# the session state) and after Clear Chat, so the next message starts a
+# NEW conversation even if an older ID is still saved.
 
 
 # -------------------------------
@@ -349,7 +366,8 @@ with st.sidebar:
 
         st.session_state.chat_messages = []
 
-        st.session_state.previous_response_id = None
+        # The next message starts a new conversation.
+        st.session_state.pop("conversation_started", None)
 
         st.rerun()
 
@@ -449,17 +467,51 @@ if user_message:
 
         with st.spinner("Analysing your financial information..."):
 
+            # The tools may change the saved profile during this message
+            # (even if the reply later fails), so the dashboard compares it
+            # with its own copy on the next visit.
+            st.session_state.profile_check_needed = True
+
             try:
 
-                answer, response_id = asyncio.run(
-                    chat(
-                        user_message,
-                        st.session_state.previous_response_id,
+                # The signed-in user's own repository, closed by `with`.
+                with open_user_repository() as repository:
+
+                    # First message after login or Clear Chat: new
+                    # conversation. Later messages: continue the saved one.
+                    if st.session_state.get("conversation_started"):
+                        previous_response_id = (
+                            repository.get_previous_response_id()
+                        )
+                    else:
+                        previous_response_id = None
+
+                    answer, response_id = asyncio.run(
+                        chat(
+                            user_message,
+                            repository,
+                            previous_response_id,
+                        )
                     )
+
+                    # Save the conversation ID for the next message.
+                    repository.set_previous_response_id(response_id)
+
+            except (RepositoryError, SupabaseConfigError) as error:
+
+                handle_repository_error(error)
+
+            except Exception as exc:
+
+                st.error(
+                    f"Something went wrong: "
+                    f"{type(exc).__name__}: {exc}"
                 )
 
-                # Preserve the conversation ID.
-                st.session_state.previous_response_id = response_id
+            else:
+
+                # Only now: the answer arrived and its ID was saved.
+                st.session_state.conversation_started = True
 
                 st.markdown(answer)
 
@@ -468,13 +520,6 @@ if user_message:
                     "role": "assistant",
                     "content": answer,
                 })
-
-            except Exception as exc:
-
-                st.error(
-                    f"Something went wrong: "
-                    f"{type(exc).__name__}: {exc}"
-                )
 
 
 # -------------------------------

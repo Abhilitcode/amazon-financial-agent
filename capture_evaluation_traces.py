@@ -10,12 +10,39 @@ ENGINE_PATH = Path(__file__).resolve().parent / "src" / "engine"
 sys.path.insert(0, str(ENGINE_PATH))
 
 import llm_agent as agent
-import mcp_server as server
+from models import FinancialProfile
+from repository import InMemoryRepository
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 DATASET_PATH = PROJECT_ROOT / "tests" / "evaluation_cases_30.json"
 TRACE_PATH = PROJECT_ROOT / "evaluation_traces.jsonl"
+
+
+def sample_profile():
+    """The fictional sample profile every evaluation case starts from."""
+    return FinancialProfile(
+        monthly_salary=80000,
+        other_income=5000,
+        current_savings=150000,
+        fixed_expenses={
+            "rent": 20000,
+            "loan_emi": 15000,
+            "insurance": 3000,
+        },
+        essential_expenses={
+            "groceries": 8000,
+            "transport": 4000,
+            "utilities": 3000,
+        },
+        flexible_expenses={
+            "shopping": 3000,
+            "dining": 4000,
+            "entertainment": 2000,
+        },
+        monthly_savings_goal=15000,
+        minimum_buffer=30000,
+    )
 
 
 async def capture_evaluations():
@@ -33,9 +60,14 @@ async def capture_evaluations():
 
         recorded_tool_calls = []
 
-        # Save the current financial state.
-        profile_before = asdict(server.profile)
-        scenario_before = asdict(server.current_scenario)
+        # Each case gets its own fresh repository: the sample profile and
+        # an empty plan. No case can affect another.
+        repository = InMemoryRepository()
+        repository.replace_profile(sample_profile())
+
+        # Save the starting financial state.
+        profile_before = repository.get_profile()
+        scenario_before = repository.get_scenario()
 
         #Its purpose is to act like your original MCP client, but with one extra ability:
         #It records the tool calls made by the agent.
@@ -74,16 +106,17 @@ async def capture_evaluations():
             # Start a fresh conversation for this case.
             answer, response_id = await agent.chat(
                 case["prompt"],
+                repository,
                 previous_response_id=None,
             )
 
             # Check whether financial state changed.
-            profile_after = asdict(server.profile)
-            scenario_after = asdict(server.current_scenario)
+            profile_after = repository.get_profile()
+            scenario_after = repository.get_scenario()
 
             state_changed = (
-                profile_before != profile_after
-                or scenario_before != scenario_after
+                asdict(profile_before) != asdict(profile_after)
+                or asdict(scenario_before) != asdict(scenario_after)
             )
 
             # A clarification should be a question without a tool call.
@@ -112,18 +145,6 @@ async def capture_evaluations():
         finally:
             # Restore the original MCP Client class.
             agent.Client = real_client_class
-
-            # Restore the original financial profile.
-            server.profile = server.FinancialProfile(
-                **profile_before
-            )
-
-            # Restore the original saved scenario.
-            server.current_scenario.name = scenario_before["name"]
-            server.current_scenario.events = [
-                server.FinancialEvent(**event)
-                for event in scenario_before["events"]
-            ]
 
     # Save one JSON object per line.
     TRACE_PATH.write_text(

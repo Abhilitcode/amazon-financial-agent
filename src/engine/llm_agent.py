@@ -13,7 +13,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 from openai import OpenAI
 from mcp import Client
-from mcp_server import mcp
+from mcp_server import create_mcp_server
+from repository import InMemoryRepository
 
 logging.basicConfig(
     level=logging.INFO,
@@ -39,6 +40,10 @@ if not api_key:
     raise ValueError("OPENAI_API_KEY was not found in environment variables or Streamlit Secrets")
 
 openai_client = OpenAI(api_key=api_key)
+
+# The one place the OpenAI model is chosen. gpt-5-mini was shut down by
+# OpenAI on 2026-12-11; gpt-6.1-terra is its official replacement.
+OPENAI_MODEL = "gpt-6.1-terra"
 
 
 INSTRUCTIONS = """
@@ -128,8 +133,13 @@ async def get_openai_tools(mcp_client):
     ]
 
 
-async def chat(user_message, previous_response_id=None):
-    """Process one user message and return (answer, response_id)."""
+async def chat(user_message, repository, previous_response_id=None):
+    """Process one user message and return (answer, response_id).
+
+    `repository` holds ONE user's financial data. The backend chooses it
+    from the verified identity; the MCP tools can only use this
+    repository. The caller keeps and passes `previous_response_id`.
+    """
 
     request_id = uuid.uuid4().hex
     request_start_time = time.perf_counter()
@@ -141,14 +151,14 @@ async def chat(user_message, previous_response_id=None):
     )
 
     try:
-        async with Client(mcp) as mcp_client:
+        async with Client(create_mcp_server(repository)) as mcp_client:
             tools = await get_openai_tools(mcp_client)
 
             if previous_response_id is None:
                 response = create_openai_response(
                     openai_client,
                     request_id,
-                    model="gpt-5-mini",
+                    model=OPENAI_MODEL,
                     instructions=INSTRUCTIONS,
                     input=user_message,
                     tools=tools,
@@ -157,7 +167,7 @@ async def chat(user_message, previous_response_id=None):
                 response = create_openai_response(
                     openai_client,
                     request_id,
-                    model="gpt-5-mini",
+                    model=OPENAI_MODEL,
                     instructions=INSTRUCTIONS,
                     previous_response_id=previous_response_id,
                     input=user_message,
@@ -253,7 +263,7 @@ async def chat(user_message, previous_response_id=None):
                 response = create_openai_response(
                     openai_client,
                     request_id,
-                    model="gpt-5-mini",
+                    model=OPENAI_MODEL,
                     instructions=INSTRUCTIONS,
                     previous_response_id=response.id,
                     input=tool_outputs,
@@ -310,6 +320,8 @@ def create_openai_response(openai_client, request_id, **kwargs):
     return response
 
 async def main():
+    # One in-memory user for this command-line session (starts empty).
+    repository = InMemoryRepository()
     previous_response_id = None
     print("Financial Agent ready. Type 'exit' to stop.\n")
 
@@ -325,6 +337,7 @@ async def main():
 
         answer, previous_response_id = await chat(
             user_message,
+            repository,
             previous_response_id,
         )
 

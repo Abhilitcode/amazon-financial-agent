@@ -17,6 +17,7 @@ sys.path.insert(0, str(ENGINE_PATH))
 os.environ.setdefault("OPENAI_API_KEY", "test-key-not-used")
 
 import llm_agent as agent
+from repository import InMemoryRepository
 
 
 @pytest.mark.parametrize("tool_name", ["add_expense"])
@@ -102,7 +103,7 @@ def test_chat_dispatches_tool_and_returns_result(tool_name, monkeypatch):
 
     # Run the actual chat() function.
     answer, response_id = asyncio.run(
-        agent.chat("Add a ₹5,000 gym expense")
+        agent.chat("Add a ₹5,000 gym expense", InMemoryRepository())
     )
 
     # Check that the agent called the correct MCP tool.
@@ -179,9 +180,127 @@ def test_chat_returns_clarification_without_calling_tool(monkeypatch):
     )
 
     answer, response_id = asyncio.run(
-        agent.chat("Add an expense but don't specify the category")
+        agent.chat(
+            "Add an expense but don't specify the category",
+            InMemoryRepository(),
+        )
     )
 
     # Verify that the clarification is returned.
     assert answer == "Which expense category should I use?"
     assert response_id == "response_clarification"
+
+# --------------------------------------------------
+# Step D: chat() uses the repository it is given
+# --------------------------------------------------
+# These use the REAL MCP server and client; only OpenAI is faked.
+# All financial values are fictional.
+
+from dataclasses import asdict  # noqa: E402
+
+from models import FinancialProfile  # noqa: E402
+
+
+def make_repository(salary, rent):
+    repository = InMemoryRepository()
+    repository.replace_profile(FinancialProfile(
+        monthly_salary=salary,
+        other_income=0,
+        current_savings=50000,
+        fixed_expenses={"rent": rent},
+    ))
+    return repository
+
+
+def fake_model_calls_tool(monkeypatch, tool_name, arguments):
+    """Fake OpenAI: request one tool call, then answer.
+
+    Returns the list of requests sent to the fake OpenAI.
+    """
+    responses = [
+        SimpleNamespace(
+            output=[SimpleNamespace(
+                type="function_call",
+                name=tool_name,
+                arguments=json.dumps(arguments),
+                call_id="call_1",
+            )],
+            id="response_1",
+        ),
+        SimpleNamespace(output=[], output_text="Done.", id="response_2"),
+    ]
+    captured_requests = []
+
+    def fake_create_openai_response(openai_client, request_id, **kwargs):
+        captured_requests.append(kwargs)
+        return responses.pop(0)
+
+    monkeypatch.setattr(agent, "create_openai_response", fake_create_openai_response)
+    return captured_requests
+
+
+def tool_output(captured_requests):
+    """The tool result chat() sent back to the model."""
+    return captured_requests[1]["input"][0]["output"]
+
+
+def test_chat_requires_a_repository():
+    with pytest.raises(TypeError):
+        asyncio.run(agent.chat("Show my profile"))
+
+
+def test_tools_read_the_given_users_profile(monkeypatch):
+    alice = make_repository(salary=61000, rent=17000)
+    bob = make_repository(salary=43000, rent=9000)
+
+    alice_requests = fake_model_calls_tool(monkeypatch, "get_profile", {})
+    asyncio.run(agent.chat("Show my profile", alice))
+
+    bob_requests = fake_model_calls_tool(monkeypatch, "get_profile", {})
+    asyncio.run(agent.chat("Show my profile", bob))
+
+    assert json.loads(tool_output(alice_requests)) == asdict(alice.get_profile())
+    assert json.loads(tool_output(bob_requests)) == asdict(bob.get_profile())
+    assert "61000" in tool_output(alice_requests)
+    assert "61000" not in tool_output(bob_requests)
+
+
+def test_tool_changes_only_the_given_users_data(monkeypatch):
+    alice = make_repository(salary=61000, rent=17000)
+    bob = make_repository(salary=43000, rent=9000)
+    bob_profile_before = bob.get_profile()
+    bob_scenario_before = bob.get_scenario()
+
+    fake_model_calls_tool(monkeypatch, "add_expense", {
+        "name": "gym", "amount": 1200, "category": "flexible",
+    })
+    answer, response_id = asyncio.run(agent.chat("Add a gym expense", alice))
+
+    assert (answer, response_id) == ("Done.", "response_2")
+    assert alice.get_profile().flexible_expenses == {"gym": 1200}
+    assert bob.get_profile() == bob_profile_before
+    assert bob.get_scenario() == bob_scenario_before
+
+
+def test_tools_sent_to_openai_have_no_user_id(monkeypatch):
+    captured_requests = fake_model_calls_tool(monkeypatch, "get_profile", {})
+    asyncio.run(agent.chat("Show my profile", InMemoryRepository()))
+
+    tools = captured_requests[0]["tools"]
+    assert len(tools) == 10
+    tools_text = json.dumps(tools).lower()
+    assert "user_id" not in tools_text
+    assert "userid" not in tools_text
+
+
+def test_chat_does_not_store_the_conversation_id(monkeypatch):
+    # Option A: the caller (Streamlit / FastAPI) keeps the conversation ID.
+    repository = InMemoryRepository()
+    fake_model_calls_tool(monkeypatch, "get_profile", {})
+
+    answer, response_id = asyncio.run(
+        agent.chat("Show my profile", repository, "previous_1")
+    )
+
+    assert response_id == "response_2"
+    assert repository.get_previous_response_id() is None
