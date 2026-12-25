@@ -18,6 +18,7 @@ import time
 from types import SimpleNamespace
 
 import pytest
+import streamlit as st
 from streamlit.testing.v1 import AppTest
 from streamlit.testing.v1.element_tree import Success, Tab
 from supabase_auth.errors import AuthApiError
@@ -26,6 +27,7 @@ from supabase_auth.types import Session, User
 import streamlit_auth as auth
 
 import llm_agent  # noqa: E402  (engine folder added by streamlit_auth)
+import speech  # noqa: E402
 from models import FinancialEvent, FinancialProfile  # noqa: E402
 from repository import InMemoryRepository  # noqa: E402
 from supabase_repository import (  # noqa: E402
@@ -795,6 +797,100 @@ def test_clear_chat_starts_a_new_conversation(fake_repositories, fake_openai):
 
     assert "previous_response_id" not in fake_openai.user_requests()[1]
     assert fake_repositories.alice.get_previous_response_id() == "resp_FAKE_2"
+
+
+def test_voice_language_choice_survives_visiting_the_dashboard():
+    at = AppTest.from_file(APP_FILE, default_timeout=TIMEOUT).run()
+    log_in(at)
+    at.switch_page(ASSISTANT_PAGE).run()
+
+    selector = at.selectbox(key="voice_language_select")
+    assert selector.options == ["English", "Hindi", "Hinglish", "Marathi", "Gujarati"]
+    assert selector.value == "English"
+
+    selector.set_value("Marathi").run()
+    at.switch_page("app.py").run()
+    at.switch_page(ASSISTANT_PAGE).run()
+
+    assert not at.exception
+    assert at.selectbox(key="voice_language_select").value == "Marathi"
+
+
+def test_typed_chat_works_without_a_sarvam_key(monkeypatch, fake_openai):
+    monkeypatch.delenv("SARVAM_API_KEY", raising=False)
+    at = open_assistant()
+    send_message(at, "hello")
+
+    assert not at.exception
+    assert "Fake answer." in all_text(at)
+    assert len(fake_openai.user_requests()) == 1
+
+
+def record_voice(at, monkeypatch, transcript):
+    """Act as if the user recorded a message that Sarvam heard as `transcript`."""
+    recording = SimpleNamespace(audio=SimpleNamespace(size=1000), text="")
+    with monkeypatch.context() as patch:
+        patch.setattr(st, "chat_input", lambda *args, **kwargs: recording)
+        patch.setattr(speech, "transcribe_audio", lambda audio, language: transcript)
+        at.run()
+    at.run()    # the real chat box is back; also a plain page rerun
+    assert not at.exception
+
+
+def sent_messages(fake_openai):
+    return [request["input"] for request in fake_openai.user_requests()]
+
+
+def test_voice_transcript_waits_for_review(monkeypatch, fake_openai):
+    at = open_assistant()
+    record_voice(at, monkeypatch, "add 15000 for gym")
+
+    assert at.text_area[0].value == "add 15000 for gym"
+    assert {"Send", "Cancel"} <= set(button_labels(at))
+    assert fake_openai.requests == []
+
+
+def test_only_the_reviewed_text_is_sent_and_only_once(monkeypatch, fake_openai):
+    at = open_assistant()
+    record_voice(at, monkeypatch, "spend 15000")
+
+    # An empty message is refused and the transcript keeps waiting.
+    at.text_area[0].set_value("   ")
+    click(at, "Send")
+    assert fake_openai.requests == []
+    assert "empty" in at.warning[0].value
+
+    at.text_area[0].set_value("spend 1500")
+    click(at, "Send")
+    assert not at.exception
+    assert sent_messages(fake_openai) == ["spend 1500"]
+    assert len(at.text_area) == 0
+
+    at.run()
+    assert sent_messages(fake_openai) == ["spend 1500"]
+
+
+@pytest.mark.parametrize("button", ["Cancel", "Clear Chat"])
+def test_discarded_transcript_is_never_sent(monkeypatch, fake_openai, button):
+    at = open_assistant()
+    record_voice(at, monkeypatch, "add 15000 for gym")
+    click(at, button)
+    at.run()
+
+    assert not at.exception
+    assert len(at.text_area) == 0
+    assert "pending_transcript" not in at.session_state
+    assert fake_openai.requests == []
+
+
+def test_typed_message_works_while_a_transcript_waits(monkeypatch, fake_openai):
+    at = open_assistant()
+    record_voice(at, monkeypatch, "voice words")
+    send_message(at, "typed words")
+
+    assert not at.exception
+    assert sent_messages(fake_openai) == ["typed words"]
+    assert at.text_area[0].value == "voice words"
 
 
 def test_logout_and_login_again_starts_a_new_conversation(fake_repositories, fake_openai):

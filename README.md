@@ -22,6 +22,8 @@
   <img src="https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white" alt="Docker Compose" />
 </p>
 
+> **Being developed for the Sarvam AI Year Hackathon.** This agentic financial planning and simulation platform lets people explore money decisions by typing or speaking. Voice input, powered by Sarvam AI speech-to-text, is being added for English, Hindi, Hinglish, Marathi and Gujarati, and users review each transcript before it is sent to the assistant.
+
 ---
 
 ## At a glance

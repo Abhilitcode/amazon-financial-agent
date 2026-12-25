@@ -17,7 +17,7 @@ sys.path.insert(0, str(ENGINE_PATH))
 # Import the existing financial agent
 # -------------------------------
 
-from llm_agent import chat, openai_client
+from llm_agent import chat
 from supabase_config import SupabaseConfigError
 from supabase_repository import RepositoryError
 
@@ -26,7 +26,7 @@ from supabase_repository import RepositoryError
 # Import the existing voice input function
 # -------------------------------
 
-from speech import transcribe_audio
+from speech import VOICE_LANGUAGES, transcribe_audio
 
 
 # -------------------------------
@@ -362,12 +362,31 @@ with st.sidebar:
 
     st.divider()
 
+    # Streamlit forgets a widget's value when the user visits another
+    # page, so the choice is also kept under "voice_language".
+    if "voice_language_select" not in st.session_state:
+        st.session_state.voice_language_select = (
+            st.session_state.get("voice_language", "English")
+        )
+
+    voice_language = st.selectbox(
+        "Voice language",
+        list(VOICE_LANGUAGES),
+        key="voice_language_select",
+        help="Choose the language you will speak in.",
+    )
+
+    st.session_state.voice_language = voice_language
+
     if st.button("Clear Chat", width="stretch"):
 
         st.session_state.chat_messages = []
 
         # The next message starts a new conversation.
         st.session_state.pop("conversation_started", None)
+
+        # Discard a voice transcript that is still waiting for review.
+        st.session_state.pop("pending_transcript", None)
 
         st.rerun()
 
@@ -424,14 +443,16 @@ if prompt is not None:
 
                 with st.spinner("Transcribing your voice..."):
 
-                    user_message = transcribe_audio(
+                    # Not sent yet: the user reviews it first (below).
+                    st.session_state.pending_transcript = transcribe_audio(
                         prompt.audio,
-                        openai_client,
+                        voice_language,
                     )
 
-                if not user_message:
+            # Expected problems: the message is written for the user.
+            except ValueError as exc:
 
-                    st.warning("No speech was detected.")
+                st.error(str(exc))
 
             except Exception as exc:
 
@@ -444,6 +465,41 @@ if prompt is not None:
     else:
 
         user_message = (prompt.text or "").strip()
+
+
+# Review a voice transcript. Only "Send" passes it on to the agent.
+if "pending_transcript" in st.session_state:
+
+    review = st.empty()
+
+    with review.form("voice_review"):
+
+        edited_text = st.text_area(
+            "Check your message before sending",
+            value=st.session_state.pending_transcript,
+        )
+
+        send = st.form_submit_button("Send")
+        cancel = st.form_submit_button("Cancel")
+
+    if cancel:
+
+        del st.session_state.pending_transcript
+
+        st.rerun()
+
+    if send and not edited_text.strip():
+
+        st.warning("The message is empty. Edit it or cancel.")
+
+    elif send:
+
+        user_message = edited_text.strip()
+
+        # Delete it before calling the agent, so it is sent only once.
+        del st.session_state.pending_transcript
+
+        review.empty()
 
 
 # -------------------------------
