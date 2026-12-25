@@ -6,6 +6,10 @@
 </p>
 
 <p align="center">
+  Built for the <b>Sarvam Year-End Hackathon 2026</b>: an agentic financial planning platform that uses conversational AI and deterministic simulations to help people assess affordability, compare what-if scenarios and protect savings goals.
+</p>
+
+<p align="center">
   <a href="https://smart-finance-hub.duckdns.org"><img src="https://img.shields.io/badge/LIVE%20DEMO-Try%20the%20app-8B5CF6?style=for-the-badge&labelColor=0D1117" alt="Live demo" /></a>
   <img src="https://img.shields.io/badge/tests-834%20passing-22C55E?style=for-the-badge&labelColor=0D1117" alt="834 tests passing" />
   <img src="https://img.shields.io/badge/agent%20eval-28%2F30-3B82F6?style=for-the-badge&labelColor=0D1117" alt="Agent evaluation 28 of 30" />
