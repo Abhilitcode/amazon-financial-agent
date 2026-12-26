@@ -13,10 +13,12 @@ Note: the assistant page imports llm_agent, which needs OPENAI_API_KEY to
 be present in .env (as the existing agent tests already do).
 """
 
+import base64
 import json
 import time
 from types import SimpleNamespace
 
+import httpx
 import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
@@ -28,6 +30,7 @@ import streamlit_auth as auth
 
 import llm_agent  # noqa: E402  (engine folder added by streamlit_auth)
 import speech  # noqa: E402
+import speech_player  # noqa: E402
 from models import FinancialEvent, FinancialProfile  # noqa: E402
 from repository import InMemoryRepository  # noqa: E402
 from supabase_repository import (  # noqa: E402
@@ -805,7 +808,9 @@ def test_voice_language_choice_survives_visiting_the_dashboard():
     at.switch_page(ASSISTANT_PAGE).run()
 
     selector = at.selectbox(key="voice_language_select")
-    assert selector.options == ["English", "Hindi", "Hinglish", "Marathi", "Gujarati"]
+    assert selector.options == [
+        "English", "Hindi", "Hinglish", "Marathi", "Gujarati", "Odia",
+    ]
     assert selector.value == "English"
 
     selector.set_value("Marathi").run()
@@ -891,6 +896,271 @@ def test_typed_message_works_while_a_transcript_waits(monkeypatch, fake_openai):
     assert not at.exception
     assert sent_messages(fake_openai) == ["typed words"]
     assert at.text_area[0].value == "voice words"
+
+
+# --------------------------------------------------
+# Listen button: Bulbul audio for assistant answers
+# --------------------------------------------------
+
+def fake_wav(text, language_code):
+    """Audio that says which text and language it was made from."""
+    return b"RIFF" + f"{language_code}:{text}".encode()
+
+
+@pytest.fixture
+def bulbul(monkeypatch):
+    """Fake Sarvam server. The real synthesize_speech() still runs.
+
+    Set `error` to make every request fail. `requests` counts API calls.
+    """
+    fake = SimpleNamespace(requests=[], error=None)
+
+    def fake_post(url, **kwargs):
+        assert url == speech.SARVAM_TTS_URL
+        fake.requests.append(kwargs["json"])
+        if fake.error:
+            raise fake.error
+        audio = fake_wav(kwargs["json"]["text"], kwargs["json"]["language_code"])
+        return httpx.Response(
+            200,
+            json={"audios": [base64.b64encode(audio).decode()]},
+            request=httpx.Request("POST", url),
+        )
+
+    monkeypatch.setattr(speech.httpx, "post", fake_post)
+    monkeypatch.setenv("SARVAM_API_KEY", "FAKE-sarvam-key")
+    return fake
+
+
+@pytest.fixture
+def players(monkeypatch):
+    """Replace the browser buttons with an ordinary Streamlit button.
+
+    AppTest has no browser. Pause, Resume and Stop run only there and are
+    tested in test_speech_player.py. This fixture returns the latest data
+    sent to each answer's buttons. Unlike the real button, this one calls
+    Python on EVERY click, so it also proves that Python never pays twice.
+    """
+    shown = {}
+
+    def fake_player(*, key, data, on_listen_change):
+        shown[key] = data
+        st.button("Listen", key=f"fake_{key}", on_click=on_listen_change)
+
+    monkeypatch.setattr(speech_player, "speech_player", fake_player)
+    return shown
+
+
+def audio_of(players, position):
+    """The audio the buttons of one answer would play, or None."""
+    audio = players[f"listen_{position}"]["audio"]
+    return audio and base64.b64decode(audio)
+
+
+def open_chat_with_two_answers():
+    at = open_assistant()
+    at.session_state["chat_messages"] = [
+        {"role": "user", "content": "question one"},
+        {"role": "assistant", "content": "Answer one."},
+        {"role": "user", "content": "question two"},
+        {"role": "assistant", "content": "Answer two."},
+    ]
+    at.run()
+    assert not at.exception
+    return at
+
+
+def listen(at, position):
+    at.button(key=f"fake_listen_{position}").click().run()
+    assert not at.exception
+
+
+def choose_language(at, language):
+    at.selectbox(key="voice_language_select").set_value(language).run()
+
+
+def test_real_speech_buttons_replace_the_old_browser_voice():
+    at = open_assistant()
+    send_message(at, "hello")
+    at.run()
+
+    assert not at.exception
+    assert len(at.get("bidi_component")) == 1
+    assert len(at.get("iframe")) == 0
+    assert len(at.get("audio")) == 0
+
+
+def test_listen_makes_audio_only_when_clicked(bulbul, players):
+    at = open_assistant()
+    send_message(at, "hello")
+    at.run()
+
+    # Buttons for the one answer, none for the user's message.
+    assert list(players) == ["listen_1"]
+    assert audio_of(players, 1) is None
+    assert bulbul.requests == []
+
+    listen(at, 1)
+
+    assert [request["text"] for request in bulbul.requests] == ["Fake answer."]
+    assert bulbul.requests[0]["pace"] == 1.2
+    assert audio_of(players, 1) == fake_wav("Fake answer.", "en-IN")
+
+
+def test_listen_works_right_after_the_answer_appears(bulbul, players):
+    at = open_assistant()
+    send_message(at, "hello")
+    listen(at, 1)      # no page rerun in between
+
+    assert audio_of(players, 1) == fake_wav("Fake answer.", "en-IN")
+
+
+def test_repeated_clicks_reuse_the_saved_audio(bulbul, players):
+    at = open_chat_with_two_answers()
+    listen(at, 1)
+    clip = players["listen_1"]["clip"]
+    listen(at, 1)
+    at.run()
+    send_message(at, "another question")
+    listen(at, 1)
+
+    assert len(bulbul.requests) == 1
+    assert audio_of(players, 1) == fake_wav("Answer one.", "en-IN")
+    # Same ID, so the browser knows it is still the same recording.
+    assert players["listen_1"]["clip"] == clip
+
+
+def test_interrupted_run_keeps_the_audio(bulbul, players, monkeypatch):
+    """The run can be stopped as soon as the paid audio has arrived."""
+    at = open_chat_with_two_answers()
+
+    def interrupted_player(*, key, data, on_listen_change):
+        if data["audio"]:
+            st.stop()
+        st.button("Listen", key=f"fake_{key}", on_click=on_listen_change)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(speech_player, "speech_player", interrupted_player)
+        at.run()
+        listen(at, 1)
+    assert audio_of(players, 1) is None
+
+    at.run()
+
+    assert len(bulbul.requests) == 1
+    assert audio_of(players, 1) == fake_wav("Answer one.", "en-IN")
+
+
+def test_each_answer_has_its_own_audio(bulbul, players):
+    at = open_chat_with_two_answers()
+
+    listen(at, 3)
+    assert audio_of(players, 1) is None
+    assert audio_of(players, 3) == fake_wav("Answer two.", "en-IN")
+
+    listen(at, 1)
+    assert audio_of(players, 1) == fake_wav("Answer one.", "en-IN")
+    assert audio_of(players, 3) == fake_wav("Answer two.", "en-IN")
+    assert players["listen_1"]["clip"] != players["listen_3"]["clip"]
+
+
+def test_changing_language_never_plays_the_old_language(bulbul, players):
+    at = open_chat_with_two_answers()
+    listen(at, 1)
+    english_clip = players["listen_1"]["clip"]
+
+    choose_language(at, "Hindi")
+    assert audio_of(players, 1) is None
+    assert players["listen_1"]["clip"] != english_clip
+    assert len(bulbul.requests) == 1
+
+    listen(at, 1)
+    assert audio_of(players, 1) == fake_wav("Answer one.", "hi-IN")
+    assert bulbul.requests[1]["pace"] == 1.0
+
+    # Going back to English reuses the first audio.
+    choose_language(at, "English")
+    assert audio_of(players, 1) == fake_wav("Answer one.", "en-IN")
+    assert players["listen_1"]["clip"] == english_clip
+    assert len(bulbul.requests) == 2
+
+
+def test_changed_voice_settings_never_reuse_old_audio(bulbul, players, monkeypatch):
+    at = open_chat_with_two_answers()
+    listen(at, 1)
+
+    monkeypatch.setitem(
+        speech.SPEECH_VOICES, "English",
+        {**speech.SPEECH_VOICES["English"], "pace": 1.4},
+    )
+    at.run()
+    assert audio_of(players, 1) is None
+
+    listen(at, 1)
+    assert [request["pace"] for request in bulbul.requests] == [1.2, 1.4]
+
+
+@pytest.mark.parametrize("error", [
+    httpx.ReadTimeout("SECRET detail"),
+    RuntimeError("SECRET detail"),      # not expected by speech.py
+])
+def test_listen_failure_keeps_the_chat_working(bulbul, players, error):
+    at = open_chat_with_two_answers()
+    bulbul.error = error
+    attempts = players["listen_1"]["attempts"]
+    listen(at, 1)
+
+    assert [message.value for message in at.error] == [
+        "Audio is unavailable right now. You can still read the answer."
+    ]
+    assert audio_of(players, 1) is None
+    # The changed number tells the button to stop saying "Preparing audio...".
+    assert players["listen_1"]["attempts"] == attempts + 1
+
+    at.run()
+    assert len(bulbul.requests) == 1    # no automatic retry
+    assert "Answer one." in all_text(at) and "Answer two." in all_text(at)
+    assert "SECRET" not in all_text(at)
+
+    send_message(at, "still working?")
+    assert not at.exception
+    assert "Fake answer." in all_text(at)
+
+    # The failure was not saved: the user can try again.
+    bulbul.error = None
+    listen(at, 1)
+    assert audio_of(players, 1) == fake_wav("Answer one.", "en-IN")
+
+
+def test_clear_chat_removes_saved_audio(bulbul, players):
+    at = open_assistant()
+    send_message(at, "hello")
+    listen(at, 1)
+    old_clip = players["listen_1"]["clip"]
+
+    click(at, "Clear Chat")
+    assert at.session_state["chat_messages"] == []
+
+    # The next answer has the same position but starts without audio.
+    send_message(at, "hello again")
+    assert audio_of(players, 1) is None
+    assert players["listen_1"]["clip"] != old_clip
+    listen(at, 1)
+    assert len(bulbul.requests) == 2
+
+
+def test_logout_removes_saved_audio(bulbul, players):
+    at = open_assistant()
+    send_message(at, "hello")
+    listen(at, 1)
+    assert list(at.session_state["chat_messages"][1]["audio"].values()) == [
+        fake_wav("Fake answer.", "en-IN"),
+    ]
+
+    at.button(key="auth_logout_button").click().run()
+
+    assert_login_screen(at)
+    assert "chat_messages" not in at.session_state
 
 
 def test_logout_and_login_again_starts_a_new_conversation(fake_repositories, fake_openai):

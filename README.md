@@ -22,7 +22,7 @@
   <img src="https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white" alt="Docker Compose" />
 </p>
 
-> **Being developed for the Sarvam AI Year Hackathon.** This agentic financial planning and simulation platform lets people explore money decisions by typing or speaking. Voice input, powered by Sarvam AI speech-to-text, is being added for English, Hindi, Hinglish, Marathi and Gujarati, and users review each transcript before it is sent to the assistant.
+> **Being developed for the Sarvam AI Year Hackathon.** This agentic financial planning and simulation platform lets people explore money decisions by typing or speaking. Voice input uses Sarvam AI's **Saaras** speech-to-text, and spoken replies use its **Bulbul** text-to-speech. Both are configured for English, Hindi, Hinglish, Marathi, Gujarati and Odia, and users review each transcript before it is sent to the assistant.
 
 ---
 
@@ -46,7 +46,7 @@ The goal of this project was to make that planning **conversational, exact and p
 2. **Ask in plain English or by voice.** For example: *“Compare my current plan with a scenario adding a ₹10,000 monthly car EMI for 12 months.”*
 3. **The agent chooses the right tool.** An OpenAI-powered agent selects one of **10 MCP tools**, such as simulate, compare or find the affordable limit, and asks a clarifying question when details are missing.
 4. **The engine does the math.** Every calculation runs in deterministic Python code, so the same inputs always produce the same numbers.
-5. **The answer comes back explained.** The agent summarises the projection in plain language, with spoken replies available in English and Hindi.
+5. **The answer comes back explained.** The agent summarises the projection in plain language, and a **Listen** button can read it aloud.
 
 Each user signs in with their own account (Supabase Auth), and database-level Row Level Security keeps every profile, expense, event and conversation private to its owner.
 
@@ -111,8 +111,24 @@ Example requests:
 - Explore changes such as a new EMI, a large purchase, a salary change or a rent increase.
 
 ### Voice interaction
-- Speak requests through audio transcription.
-- Hear replies through browser speech output, with English and Hindi language detection.
+- **Speak a request.** Sarvam Saaras (`saaras:v4`) transcribes recordings of up to 30 seconds. Users check, edit or cancel the transcript before anything is sent to the assistant.
+- **Listen to a reply.** Sarvam Bulbul (`bulbul:v4-flash`) creates the audio only when the user clicks **Listen**, with Pause, Resume and Stop controls. Only one reply plays at a time.
+- **Replay without another request.** Audio is kept for each reply and language until the chat is cleared or the user logs out.
+
+| Voice language | Language code | Speaking pace |
+|---|---|---|
+| English | `en-IN` | 1.2 |
+| Hindi | `hi-IN` | 1.0 |
+| Hinglish | `hi-IN` | 1.0 |
+| Marathi | `mr-IN` | 1.0 |
+| Gujarati | `gu-IN` | 1.0 |
+| Odia | `od-IN` | 1.0 |
+
+**Current status and limits**
+- Spoken replies have been checked manually with real audio in English. The other languages are configured and covered by offline tests; checking them with real audio is still to be done.
+- The voice language does not translate replies: it selects the voice that reads the existing text.
+- Replies longer than 2,500 characters are not read aloud.
+- Recordings, and the text of replies the user chooses to hear, are sent to Sarvam AI for processing.
 
 ## Architecture
 
@@ -169,6 +185,7 @@ Browser ──login──▶ Supabase Auth ──verified session / access token
 - **Streamlit**: interactive web interface.
 - **FastAPI** and **Uvicorn**: REST API layer and ASGI server.
 - **OpenAI API (GPT-6.1 Terra)**: natural-language understanding and agent-driven tool use.
+- **Sarvam AI (Saaras and Bulbul)**: speech-to-text and text-to-speech for Indian languages.
 - **MCP Python SDK**: structured access to the financial tools.
 - **Supabase Auth and PostgreSQL**: email-and-password login and per-user data storage with Row Level Security.
 - **Pydantic**: API request and response validation.
@@ -319,7 +336,10 @@ Create a local `.env` file in the project root:
 OPENAI_API_KEY=YOUR_OPENAI_API_KEY
 SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 SUPABASE_PUBLISHABLE_KEY=YOUR_SUPABASE_PUBLISHABLE_KEY
+SARVAM_API_KEY=YOUR_SARVAM_API_KEY
 ```
+
+`SARVAM_API_KEY` is needed only for voice input and spoken replies. Typed chat works without it.
 
 Use the **publishable** key (`sb_publishable_...`) or the legacy `anon` key; the application accepts only these low-privilege keys.
 
@@ -345,7 +365,7 @@ Open [http://localhost:8000/docs](http://localhost:8000/docs) to explore and tes
 
 ## Run with Docker Compose
 
-Install Docker and the Docker Compose plugin, then create the root `.env` file with `OPENAI_API_KEY`, `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (see step 5 above).
+Install Docker and the Docker Compose plugin, then create the root `.env` file with `OPENAI_API_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and, for voice features, `SARVAM_API_KEY` (see step 5 above).
 
 Both services are published on `127.0.0.1`, so they are reached from the same machine or through a reverse proxy such as Nginx.
 
@@ -397,9 +417,11 @@ Run the test suite from the repository root:
 python -m pytest tests -q
 ```
 
-Latest run: **834 passed, 13 skipped**. The 13 skipped tests are the optional live Supabase tests described below.
+Latest run: **916 passed, 13 skipped**. The 13 skipped tests are the optional live Supabase tests described below.
 
 The authentication and per-user data tests run fully offline, with Supabase and OpenAI replaced by local fakes. They include two-user security tests (confirming that one user's token can never read or change another user's data) and checks for missing, invalid, expired and tampered tokens.
+
+The voice tests never call Sarvam. `tests/test_speech_player.py` runs the playback buttons in headless Chrome or Edge, and is skipped if neither is installed.
 
 `tests/test_supabase_live.py` contains optional tests against a real Supabase project. They run when `RUN_LIVE_SUPABASE_TESTS=1` is set and a local `.env.test` file holds the two test accounts; `.env.test` stays out of Git and Docker images.
 
