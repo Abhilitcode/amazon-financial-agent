@@ -1,11 +1,16 @@
 
+import asyncio
+import io
 import sys
 import logging
 from collections.abc import Callable
+from contextlib import contextmanager
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -31,6 +36,8 @@ ENGINE_PATH = PROJECT_ROOT / "src" / "engine"
 sys.path.insert(0, str(ENGINE_PATH))
 
 from llm_agent import chat as agent_chat
+from models import FinancialProfile
+from speech import VOICE_LANGUAGES, synthesize_speech, transcribe_audio
 from supabase_repository import (
     RepositoryAuthError,
     RepositoryPermissionError,
@@ -76,7 +83,99 @@ class ChatResponse(BaseModel):
     response_id: str | None = None
 
 
+class ProfileData(BaseModel):
+    """The same fields as FinancialProfile. The repository checks the values."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    monthly_salary: float
+    other_income: float
+    current_savings: float
+    fixed_expenses: dict[str, float]
+    essential_expenses: dict[str, float]
+    flexible_expenses: dict[str, float]
+    other_expenses: dict[str, float]
+    monthly_savings_goal: float
+    minimum_buffer: float
+
+    def to_profile(self) -> FinancialProfile:
+        return FinancialProfile(**self.model_dump())
+
+
+class SaveProfileRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    profile: ProfileData
+    # The saved profile the form was loaded from. If the database now holds
+    # something else (the assistant changed it), nothing is overwritten.
+    loaded_profile: ProfileData
+
+
+class SpeakRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str
+    language: str
+
+
 MSG_CHAT_FAILED = "Something went wrong while processing your message."
+MSG_PROFILE_FAILED = "Something went wrong with your financial profile. Please try again."
+MSG_PROFILE_CHANGED = (
+    "Nothing was saved: your saved profile changed after this page was loaded."
+)
+MSG_SPEECH_FAILED = "Voice is unavailable right now. You can still type and read."
+MSG_AUDIO_TOO_LARGE = "Recording is too large. Please record a shorter message."
+
+MAX_AUDIO_BYTES = 5 * 1024 * 1024  # 5 MB, the same limit as the Streamlit page
+
+
+@contextmanager
+def safe_errors(action: str, failed_message: str):
+    """Turn errors into HTTP answers that never contain internal details."""
+    try:
+        yield
+
+    except HTTPException:
+        raise
+
+    except RepositoryAuthError as error:
+        logger.info("%s refused: database rejected the session", action)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(error),
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from None
+
+    except RepositoryPermissionError as error:
+        logger.warning("%s refused: database permission denied", action)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(error),
+        ) from None
+
+    except RepositoryUnavailableError as error:
+        logger.warning("%s failed: database unavailable", action)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(error),
+        ) from None
+
+    except Exception as error:
+        # Only the error type is logged: never tokens, user IDs or messages.
+        logger.error(
+            "Financial Agent API %s request failed (%s)",
+            action,
+            type(error).__name__,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=failed_message,
+        ) from None
+
+
+def invalid_input(error: ValueError) -> HTTPException:
+    """422 with the message our own code wrote for the user."""
+    return HTTPException(status_code=422, detail=str(error))
 
 
 # --------------------------------------------------
@@ -95,15 +194,18 @@ async def health_check():
 # 6. Chat endpoint (signed-in users only)
 # --------------------------------------------------
 
+# A plain `def`: FastAPI runs it in a worker thread. The agent waits for
+# OpenAI in a blocking way, so an `async def` here would freeze the API for
+# every other user until the answer arrives.
 @app.post("/chat", response_model=ChatResponse)
-async def send_chat_message(
+def send_chat_message(
     request: ChatRequest,
     user: VerifiedUser = Depends(get_verified_user),
 ):
     # `user` exists only if Supabase verified the bearer token; otherwise
     # get_verified_user already answered 401/503/500 and we never get here.
 
-    try:
+    with safe_errors("chat", MSG_CHAT_FAILED):
         # One repository per request, for the verified user only, using
         # that user's own token (so Row Level Security applies).
         # `with` closes it on success AND on failure.
@@ -116,50 +218,108 @@ async def send_chat_message(
             else:
                 previous_response_id = repository.get_previous_response_id()
 
-            answer, response_id = await agent_chat(
-                request.message,
-                repository,
-                previous_response_id,
+            answer, response_id = asyncio.run(
+                agent_chat(
+                    request.message,
+                    repository,
+                    previous_response_id,
+                )
             )
 
             # Saved only after the agent answered successfully. If the chat
             # fails, the previously saved conversation ID is kept.
             repository.set_previous_response_id(response_id)
 
-    except RepositoryAuthError as error:
-        logger.info("chat refused: database rejected the session")
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=str(error),
-            headers={"WWW-Authenticate": "Bearer"},
-        ) from None
-
-    except RepositoryPermissionError as error:
-        logger.warning("chat refused: database permission denied")
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=str(error),
-        ) from None
-
-    except RepositoryUnavailableError as error:
-        logger.warning("chat failed: database unavailable")
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=str(error),
-        ) from None
-
-    except Exception as error:
-        # Only the error type is logged: never tokens, user IDs or messages.
-        logger.error(
-            "Financial Agent API chat request failed (%s)",
-            type(error).__name__,
-        )
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=MSG_CHAT_FAILED,
-        ) from None
-
     return ChatResponse(
         answer=answer,
         response_id=response_id
     )
+
+
+# --------------------------------------------------
+# 7. Financial profile (signed-in users only)
+# --------------------------------------------------
+
+@app.get("/profile", response_model=ProfileData)
+def read_profile(user: VerifiedUser = Depends(get_verified_user)):
+    with safe_errors("profile", MSG_PROFILE_FAILED):
+        with repository_factory(
+            user.config, user.access_token, user.user_id
+        ) as repository:
+            return asdict(repository.get_profile())
+
+
+@app.put("/profile", response_model=ProfileData)
+def save_profile(
+    request: SaveProfileRequest,
+    user: VerifiedUser = Depends(get_verified_user),
+):
+    with safe_errors("profile", MSG_PROFILE_FAILED):
+        with repository_factory(
+            user.config, user.access_token, user.user_id
+        ) as repository:
+            if repository.get_profile() != request.loaded_profile.to_profile():
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=MSG_PROFILE_CHANGED,
+                )
+            try:
+                return asdict(
+                    repository.replace_profile(request.profile.to_profile())
+                )
+            except ValueError as error:
+                raise invalid_input(error) from None
+
+
+# --------------------------------------------------
+# 8. Voice (Sarvam). Signed-in users only, because it costs money.
+# --------------------------------------------------
+
+@app.get("/speech/languages")
+def list_voice_languages() -> list[str]:
+    """The language names (public: the same for everyone)."""
+    return list(VOICE_LANGUAGES)
+
+
+@app.post("/speech/transcribe")
+async def transcribe_recording(
+    language: str,
+    request: Request,
+    user: VerifiedUser = Depends(get_verified_user),
+):
+    """Turn a WAV recording (the raw request body) into text."""
+    if language not in VOICE_LANGUAGES:
+        raise HTTPException(status_code=422, detail="Unknown voice language.")
+
+    # Stop reading as soon as the recording is over the limit.
+    audio = bytearray()
+    async for chunk in request.stream():
+        audio.extend(chunk)
+        if len(audio) > MAX_AUDIO_BYTES:
+            raise HTTPException(status_code=413, detail=MSG_AUDIO_TOO_LARGE)
+
+    with safe_errors("transcribe", MSG_SPEECH_FAILED):
+        try:
+            # In a worker thread, so waiting for Sarvam blocks nobody else.
+            text = await run_in_threadpool(
+                transcribe_audio, io.BytesIO(bytes(audio)), language
+            )
+        except ValueError as error:
+            raise invalid_input(error) from None
+
+    return {"text": text}
+
+
+@app.post("/speech/speak")
+def speak_text(
+    request: SpeakRequest,
+    user: VerifiedUser = Depends(get_verified_user),
+):
+    """Turn text into a WAV file."""
+    with safe_errors("speak", MSG_SPEECH_FAILED):
+        try:
+            audio = synthesize_speech(request.text, request.language)
+        except ValueError as error:
+            raise invalid_input(error) from None
+
+    return Response(content=audio, media_type="audio/wav")

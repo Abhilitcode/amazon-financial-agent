@@ -12,3 +12,6 @@ __pycache__/
 .env.test
 .live_test_snapshot.json
 .live_test_snapshot.json.partial
+
+# The React frontend is not part of the Python image
+frontend/
