@@ -25,9 +25,9 @@ test("the first message starts a conversation, later ones continue it, Clear cha
   await ask(user, "Three");
   await screen.findByText("Fake answer");
   expect(server.sent("/api/chat").map(({ body }) => body)).toEqual([
-    { message: "One", new_conversation: true },
-    { message: "Two", new_conversation: false },
-    { message: "Three", new_conversation: true },
+    { message: "One", new_conversation: true, language: "English" },
+    { message: "Two", new_conversation: false, language: "English" },
+    { message: "Three", new_conversation: true, language: "English" },
   ]);
 });
 
@@ -67,6 +67,37 @@ test("speaking Marathi: choose, speak, check the words, then send", async () => 
   await press(user, "Send");
   await screen.findByText("Fake answer");
   expect(server.sent("/api/chat")[0].body.message).toBe("माझी बचत किती आहे? OK");
+});
+
+test("Hinglish is sent with the message, and Listen reads the exact answer in Hinglish", async () => {
+  const answer = "आपकी monthly income ₹60,000 है।";
+  server.onChat = () => answer;
+  const user = await openAssistant();
+  await user.click(screen.getByRole("radio", { name: "Hinglish" }));
+  screen.getByText("Answers will also be written in Hinglish.");
+  await ask(user, "मेरी income कितनी है?");
+  await screen.findByText(answer);
+  expect(server.sent("/api/chat")[0].body.language).toBe("Hinglish");
+  await press(user, /Listen/);
+  await screen.findByRole("button", { name: "Pause" });
+  expect(server.sent("/api/speech/speak").map(({ body }) => body)).toEqual([
+    { text: answer, language: "Hinglish" },
+  ]);
+});
+
+test("Kannada is used for speaking, chatting and listening", async () => {
+  const user = await openAssistant();
+  await user.click(screen.getByRole("radio", { name: /ಕನ್ನಡ Kannada/ }));
+  await press(user, /Speak in Kannada/);
+  await press(user, "Done speaking");
+  await screen.findByLabelText("Check your message before sending");
+  await press(user, "Send");
+  await screen.findByText("Fake answer");
+  await press(user, /Listen/);
+  await screen.findByRole("button", { name: "Pause" });
+  expect(server.sent("/api/speech/transcribe")[0].language).toBe("Kannada");
+  expect(server.sent("/api/chat")[0].body.language).toBe("Kannada");
+  expect(server.sent("/api/speech/speak")[0].body.language).toBe("Kannada");
 });
 
 test("the chosen language is remembered", async () => {

@@ -11,7 +11,7 @@ from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 # --------------------------------------------------
@@ -76,6 +76,15 @@ class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1)
     # True: ignore the saved conversation and start a new one.
     new_conversation: bool = Field(default=False, strict=True)
+    # The language selected on the page. Optional: older clients omit it.
+    language: str | None = None
+
+    @field_validator("language")
+    @classmethod
+    def language_must_be_known(cls, value: str | None) -> str | None:
+        if value is not None and value not in VOICE_LANGUAGES:
+            raise ValueError("Unknown language.")
+        return value
 
 
 class ChatResponse(BaseModel):
@@ -223,6 +232,7 @@ def send_chat_message(
                     request.message,
                     repository,
                     previous_response_id,
+                    request.language,
                 )
             )
 

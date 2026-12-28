@@ -810,6 +810,7 @@ def test_voice_language_choice_survives_visiting_the_dashboard():
     selector = at.selectbox(key="voice_language_select")
     assert selector.options == [
         "English", "Hindi", "Hinglish", "Marathi", "Gujarati", "Odia",
+        "Kannada",
     ]
     assert selector.value == "English"
 

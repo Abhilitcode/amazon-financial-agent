@@ -60,8 +60,8 @@ export async function saveProfile(profile, loadedProfile) {
   return (await request("/profile", sendJson("PUT", body))).json();
 }
 
-export async function sendChat(message, newConversation) {
-  const body = { message, new_conversation: newConversation };
+export async function sendChat(message, newConversation, language) {
+  const body = { message, new_conversation: newConversation, language };
   return (await (await request("/chat", sendJson("POST", body))).json()).answer;
 }
 

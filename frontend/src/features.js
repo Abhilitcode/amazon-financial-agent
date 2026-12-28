@@ -38,7 +38,7 @@ export const FEATURES = [
   },
   {
     title: "Speak instead of typing",
-    text: "Speak in English, Hindi, Hinglish, Marathi, Gujarati or Odia. You can check the words before sending.",
+    text: "Speak in English, Hindi, Hinglish, Marathi, Gujarati, Odia or Kannada. You can check the words before sending.",
     example: "Choose Marathi under “Voice language”, press “Speak in Marathi” and ask your question.",
   },
   {

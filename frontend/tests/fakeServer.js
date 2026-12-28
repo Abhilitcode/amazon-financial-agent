@@ -12,15 +12,15 @@ const reply = (body, status = 200) =>
 
 export function createFakeServer() {
   const server = {
-    requests: [], // { path, token, body }
+    requests: [], // { path, token, body, language } (language: from the address)
     profiles: { alice: EMPTY_PROFILE, bob: EMPTY_PROFILE },
     fail: {}, // path -> { status, detail }
     onChat: () => "Fake answer",
     async fetch(url, options = {}) {
-      const { pathname } = new URL(url, "http://localhost");
+      const { pathname, searchParams } = new URL(url, "http://localhost");
       const token = new Headers(options.headers).get("Authorization")?.replace("Bearer ", "");
       const body = typeof options.body === "string" ? JSON.parse(options.body) : options.body;
-      server.requests.push({ path: pathname, token, body });
+      server.requests.push({ path: pathname, token, body, language: searchParams.get("language") });
 
       if (pathname === "/auth/v1/token") {
         const name = body.email.split("@")[0];
@@ -48,7 +48,7 @@ export function createFakeServer() {
       }
       if (pathname === "/api/chat") return reply({ answer: await server.onChat(user, body), response_id: "r" });
       if (pathname === "/api/speech/languages") {
-        return reply(["English", "Hindi", "Hinglish", "Marathi", "Gujarati", "Odia"]);
+        return reply(["English", "Hindi", "Hinglish", "Marathi", "Gujarati", "Odia", "Kannada"]);
       }
       if (pathname === "/api/speech/transcribe") return reply({ text: "माझी बचत किती आहे?" });
       if (pathname === "/api/speech/speak") return new Response("RIFF");

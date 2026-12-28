@@ -60,6 +60,7 @@ def sarvam(monkeypatch):
     ("Marathi", "mr-IN", "transcribe"),
     ("Gujarati", "gu-IN", "transcribe"),
     ("Odia", "od-IN", "transcribe"),
+    ("Kannada", "kn-IN", "transcribe"),
 ])
 def test_each_language_sends_the_right_settings(sarvam, language, code, mode):
     recording = make_recording()
@@ -156,6 +157,7 @@ def audio_reply(*audios):
     ("Marathi", "mr-IN", "neha_mr_narration", 1.0),
     ("Gujarati", "gu-IN", "pooja_gu_customer", 1.0),
     ("Odia", "od-IN", "ipsita_or_customer", 1.0),
+    ("Kannada", "kn-IN", "sahana_kn_customer", 1.0),
 ])
 def test_speech_uses_the_right_voice_and_returns_wav(
     sarvam, language, code, speaker, pace

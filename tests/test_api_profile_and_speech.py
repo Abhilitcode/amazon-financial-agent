@@ -164,6 +164,7 @@ def test_database_errors_are_safe(supabase, repositories, error, code):
 def test_languages_are_the_supported_ones():
     assert client.get("/speech/languages").json() == [
         "English", "Hindi", "Hinglish", "Marathi", "Gujarati", "Odia",
+        "Kannada",
     ]
 
 
@@ -233,7 +234,7 @@ def test_speak_errors(supabase, monkeypatch):
 def test_other_requests_work_while_a_chat_is_waiting(supabase, repositories, monkeypatch):
     chat_started, health_answered = threading.Event(), threading.Event()
 
-    async def slow_agent(message, repository, previous_response_id=None):
+    async def slow_agent(message, repository, previous_response_id=None, language=None):
         chat_started.set()
         # Blocks its thread, as the real OpenAI call does.
         assert health_answered.wait(timeout=5), "the API was frozen"

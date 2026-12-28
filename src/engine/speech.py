@@ -22,6 +22,7 @@ VOICE_LANGUAGES = {
     "Marathi": {"language_code": "mr-IN", "mode": "transcribe"},
     "Gujarati": {"language_code": "gu-IN", "mode": "transcribe"},
     "Odia": {"language_code": "od-IN", "mode": "transcribe"},
+    "Kannada": {"language_code": "kn-IN", "mode": "transcribe"},
 }
 
 SARVAM_TTS_URL = "https://api.sarvam.ai/text-to-speech"
@@ -61,6 +62,11 @@ SPEECH_VOICES = {
     "Odia": {
         "language_code": "od-IN",
         "speaker": "ipsita_or_customer",
+        "pace": 1.0,
+    },
+    "Kannada": {
+        "language_code": "kn-IN",
+        "speaker": "sahana_kn_customer",
         "pace": 1.0,
     },
 }

@@ -11,7 +11,7 @@ const MAX_SECONDS = 29; // the voice service accepts up to 30
 const EXAMPLES = FEATURES.filter((feature) => feature.ask);
 
 // The name in the language's own letters, so its speakers recognise it.
-const OWN_NAMES = { Hindi: "हिन्दी", Marathi: "मराठी", Gujarati: "ગુજરાતી", Odia: "ଓଡ଼ିଆ" };
+const OWN_NAMES = { Hindi: "हिन्दी", Marathi: "मराठी", Gujarati: "ગુજરાતી", Odia: "ଓଡ଼ିଆ", Kannada: "ಕನ್ನಡ" };
 
 export default function AssistantPage({ active, profile, userId, onChat }) {
   const languageKey = `voice-language:${userId}`;
@@ -74,7 +74,7 @@ export default function AssistantPage({ active, profile, userId, onChat }) {
     setMessages((old) => [...old, { id: crypto.randomUUID(), role: "user", content }]);
     setWaiting(true);
     try {
-      const answer = await sendChat(content, !conversationStarted.current);
+      const answer = await sendChat(content, !conversationStarted.current, language);
       conversationStarted.current = true;
       setMessages((old) => [...old, { id: crypto.randomUUID(), role: "assistant", content: answer }]);
     } catch (failure) {
@@ -166,7 +166,11 @@ export default function AssistantPage({ active, profile, userId, onChat }) {
         </fieldset>
         <p>
           To talk, press <b>Speak in {language}</b> below. To hear an answer, press <b>Listen</b> under it.{" "}
-          <small>This changes the voice only. It does not translate answers.</small>
+          <small>
+            {language === "Hinglish"
+              ? "Answers will also be written in Hinglish."
+              : "This changes the voice only. It does not translate answers."}
+          </small>
         </p>
       </section>
 
