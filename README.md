@@ -1,432 +1,268 @@
-<h1 align="center">💰 Smart Finance Hub: Agentic Financial Planning and Simulation Platform</h1>
+# Agentic Financial Planning and Simulation Platform
 
-<p align="center">
-  <b>An AI financial planning assistant that answers <i>“Can I afford this?”</i> with exact, month-by-month projections.</b><br />
-  Conversational agent · 10 MCP financial tools · deterministic Python engine · secure multi-user accounts · live on AWS
-</p>
+**Smart Finance Hub** is the web app of this project. It answers questions like *"Can I afford this EMI?"* using your own income, expenses and savings goals. You can type or speak, in seven languages.
 
-<p align="center">
-  Built for the <b>Sarvam Year-End Hackathon 2026</b>: an agentic financial planning platform that uses conversational AI and deterministic simulations to help people assess affordability, compare what-if scenarios and protect savings goals.
-</p>
+[![Live app](https://img.shields.io/badge/Live_app-Open-0b6b57)](https://smart-finance-hub.duckdns.org/)
+[![Backend tests](https://img.shields.io/badge/backend_tests-967_passed-22C55E)](#testing)
+[![Frontend tests](https://img.shields.io/badge/frontend_tests-32_passed-22C55E)](#testing)
 
-<p align="center">
-  <a href="https://smart-finance-hub.duckdns.org"><img src="https://img.shields.io/badge/LIVE%20DEMO-Try%20the%20app-8B5CF6?style=for-the-badge&labelColor=0D1117" alt="Live demo" /></a>
-  <img src="https://img.shields.io/badge/backend%20tests-967%20passing-22C55E?style=for-the-badge&labelColor=0D1117" alt="967 backend tests passing" />
-  <img src="https://img.shields.io/badge/agent%20eval-28%2F30-3B82F6?style=for-the-badge&labelColor=0D1117" alt="Agent evaluation 28 of 30" />
-  <a href="AWS_DEPLOYMENT_GUIDE.md"><img src="https://img.shields.io/badge/AWS-EC2%20%C2%B7%20HTTPS-22D3EE?style=for-the-badge&labelColor=0D1117" alt="Deployed on AWS EC2 with HTTPS" /></a>
-</p>
+**Contents:** [Introduction](#introduction) · [Live application](#live-application) · [Key features](#key-features) · [Architecture](#technology-and-architecture) · [Sarvam AI](#sarvam-ai-integration) · [Run locally](#run-the-project-locally) · [Environment variables](#environment-variables-and-api-keys) · [Database](#database-and-authentication) · [Deployment](#deployment) · [Testing](#testing) · [Project structure](#project-structure)
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white" alt="Python 3.13" />
-  <img src="https://img.shields.io/badge/OpenAI-Agent-412991" alt="OpenAI agent" />
-  <img src="https://img.shields.io/badge/MCP-10%20tools-6E56CF" alt="MCP" />
-  <img src="https://img.shields.io/badge/React-Vite-61DAFB?logo=react&logoColor=white" alt="React and Vite" />
-  <img src="https://img.shields.io/badge/Streamlit-UI-FF4B4B?logo=streamlit&logoColor=white" alt="Streamlit" />
-  <img src="https://img.shields.io/badge/FastAPI-REST-009688?logo=fastapi&logoColor=white" alt="FastAPI" />
-  <img src="https://img.shields.io/badge/Supabase-Auth%20%2B%20RLS-3FCF8E?logo=supabase&logoColor=white" alt="Supabase" />
-  <img src="https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white" alt="Docker Compose" />
-</p>
+## Introduction
 
-> **Being developed for the Sarvam Year-End Hackathon 2026.** **Smart Finance Hub**, our Agentic Financial Planning and Simulation Platform, lets people explore money decisions by typing or speaking. Voice input uses Sarvam AI's **Saaras** speech-to-text, and spoken replies use its **Bulbul** text-to-speech. Both support seven languages: English, Hindi, Hinglish, Marathi, Gujarati, Odia and Kannada. Users review each transcript before it is sent to the assistant.
+**The problem.** A new EMI, a rent increase or a big purchase affects your savings for months. Working that out usually means building a spreadsheet.
 
-> **Deployment status:** this repository contains a new **React + FastAPI** version that runs locally and is **not deployed yet**. The live demo still serves the older **Streamlit** version, without the React interface or the newer API endpoints.
+**The solution.** You save your financial details once, then ask questions in everyday language. An AI assistant understands the question and picks the right financial tool. Python code does the calculation, and the assistant explains the result.
 
----
+> **Example:** you earn ₹60,000 a month, spend ₹35,000 and want to save ₹10,000. You have ₹1,00,000 in savings and never want to go below ₹50,000. The largest new monthly payment you can take on is **₹15,000**.
 
-## At a glance
+**Who it is for.** Anyone who manages a monthly budget and wants to check a money decision before making it, including people who prefer to speak an Indian language.
 
-| | |
-|---|---|
-| **The challenge** | Everyday money decisions such as a new EMI, a large purchase or a rent increase change future savings in ways that are hard to see in advance. |
-| **The solution** | A conversational assistant: users ask in plain English or by voice, an OpenAI agent picks the right financial tool, and a deterministic Python engine calculates the result. |
-| **The impact** | Clear, repeatable answers to *“Can I afford this?”*, side-by-side scenario comparisons, and the largest monthly commitment that still protects savings goals, with each user's data kept private. |
+"Agentic" means that the AI can choose and use tools, not only write text. The projections come from tested Python code, so the same inputs always give the same calculation.
 
-## The Challenge
+## Live application
 
-People regularly make financial commitments whose effect plays out over months: a car EMI, a laptop purchase, a salary change, a rent increase. Seeing that effect usually means building a spreadsheet by hand, and general-purpose chatbots are not designed to produce exact, repeatable numbers for a person's own budget.
+**Open the app: <https://smart-finance-hub.duckdns.org/>**
 
-The goal of this project was to make that planning **conversational, exact and private**: ask a question in everyday language and get a precise, month-by-month answer based on your own saved profile.
+It runs in a web browser, with nothing to install.
 
-## The Solution
+1. **Create an account.** Choose **Create account**, then enter your email and a password of at least 8 characters.
+2. **Confirm your email.** Open the link sent to your inbox, then return to the app and log in.
+3. **Fill in My Profile.** Enter your income, current savings, monthly expenses, savings goal and emergency money. Press **Save and continue**.
+4. **Ask the AI Assistant.** Type a question, pick an example, or press **Speak**.
 
-1. **Set up a profile once.** Income, savings, expenses (fixed, essential, flexible, other), a monthly savings goal and a minimum emergency buffer.
-2. **Ask in plain English or by voice.** For example: *“Compare my current plan with a scenario adding a ₹10,000 monthly car EMI for 12 months.”*
-3. **The agent chooses the right tool.** An OpenAI-powered agent selects one of **10 MCP tools**, such as simulate, compare or find the affordable limit, and asks a clarifying question when details are missing.
-4. **The engine does the math.** Every calculation runs in deterministic Python code, so the same inputs always produce the same numbers.
-5. **The answer comes back explained.** The agent summarises the projection in plain language, and a **Listen** button can read it aloud.
+Things to try:
 
-Each user signs in with their own account (Supabase Auth), and database-level Row Level Security keeps every profile, expense, event and conversation private to its owner.
+- *"What is the most I can safely spend on a new monthly payment?"*
+- *"What if I pay a loan instalment of ₹8,000 every month for 12 months, starting next month?"*
+- *"Compare buying an ₹80,000 laptop next month with paying ₹7,500 a month for 12 months."*
+- *"Show how my savings will change over the next 24 months with my saved plan."*
 
-## The Impact
+Voice input needs permission to use your microphone. **How to use** in the top bar reopens the welcome guide.
 
-- **Confident decisions:** see how a commitment affects cash flow and savings month by month before making it.
-- **Faster comparisons:** evaluate several options against the current plan in a single request.
-- **Safe limits:** find the largest additional monthly commitment that still meets the savings goal and keeps the emergency buffer intact.
-- **Trustworthy numbers:** calculations come from tested Python code, and the AI explains the results.
-- **Private by design:** every user's financial data is isolated at the database level.
+## Key features
 
-### Proof points
-
-| Metric | Result |
-|---|---|
-| Automated backend tests | **967 passed, 13 skipped** (`pytest tests`), including two-user security tests |
-| Automated frontend tests | **32 passed** (`npm test`) |
-| Manual multilingual evaluation | **70 cases approved** across seven languages ([details](evaluation/README.md)) |
-| Database security | **16 Row Level Security policies** across 4 user-data tables |
-| Agent capabilities | **10 MCP financial tools** |
-| Agent evaluation | **28/30 (93.3%)** on a 30-case evaluation dataset of recorded agent traces |
-| Deployment | Streamlit version **live** on AWS EC2 with Docker Compose, Nginx and HTTPS; React version not deployed yet |
-
-## Try It
-
-**[Open the live application](https://smart-finance-hub.duckdns.org)**: create an account, confirm your email, set up a profile and start asking questions.
-
-Example requests:
-
-- *“Show me my current financial profile.”*
-- *“Hypothetically simulate a ₹10,000 monthly car EMI for 12 months starting month 1; don't save it.”*
-- *“Save a one-time laptop purchase of ₹90,000 in my current financial plan, starting in month 3.”*
-- *“Compare two options against my current plan: a ₹5,000 monthly expense for 12 months, and a ₹7,000 monthly expense for 6 months.”*
-- *“What is the largest additional monthly commitment I can afford for 24 months while keeping my minimum savings buffer?”*
-
-> The live application is a public demo instance of the older Streamlit version. AI requests run on the project owner's OpenAI API key, so please use it considerately.
-
-## Features
-
-### Accounts and private data
-- Sign up and log in with email and password (Supabase Auth), with email confirmation before the first login.
-- Each signed-in user has their own financial profile, expenses, saved events and conversation context, stored in Supabase PostgreSQL.
-- Row Level Security (RLS) ensures each user can only read and change their own data.
-- New users start with a fresh, empty profile.
-
-### Conversational financial assistant
-- Ask financial questions and make requests in natural language.
-- An OpenAI-powered agent interprets each request and selects the relevant financial tools.
-- Conversation context is maintained through OpenAI response IDs.
-
-### Financial profile and expense management
-- Create, view and update a financial profile with income, savings, expenses, a savings goal and a minimum savings buffer.
-- Organise expenses into fixed, essential, flexible and other categories.
-
-### Financial events and simulations
-- Add, update and remove planned financial events.
-- Model recurring expenses, one-time expenses, and income or percentage changes.
-- Simulate the saved scenario, or explore a hypothetical scenario without saving it.
-- Project monthly cash flow and savings over a chosen time horizon.
-
-### Scenario comparison and affordability
-- Compare alternative scenarios over a chosen period.
-- Estimate the affordable additional monthly commitment while honouring the savings goal and minimum buffer.
-- Explore changes such as a new EMI, a large purchase, a salary change or a rent increase.
-
-### Voice interaction
-- **Speak a request.** Sarvam Saaras (`saaras:v4`) transcribes recordings of up to 30 seconds. Users check, edit or cancel the transcript before anything is sent to the assistant.
-- **Listen to a reply.** Sarvam Bulbul (`bulbul:v4-flash`) creates the audio only when the user clicks **Listen**, with Pause, Resume and Stop controls. Only one reply plays at a time.
-- **Replay without another request.** Audio is kept for each reply and language until the chat is cleared or the user logs out.
-
-| Voice language | Language code | Speaking pace |
+| Feature | What it does | Why it is useful |
 |---|---|---|
-| English | `en-IN` | 1.2 |
-| Hindi | `hi-IN` | 1.0 |
-| Hinglish | `hi-IN` | 1.0 |
-| Marathi | `mr-IN` | 1.0 |
-| Gujarati | `gu-IN` | 1.0 |
-| Odia | `od-IN` | 1.0 |
-| Kannada | `kn-IN` | 1.0 |
+| **Financial profile** | Stores income, savings, a savings goal, emergency money and four groups of expenses: fixed, essential, flexible and other | Answers are based on your own numbers |
+| **24-month cash-flow simulation** | Projects income, expenses and savings month by month. 24 months is the default; you can ask for another period | Shows problems before they happen |
+| **Find My Limit** | Finds the largest new monthly payment, such as an EMI, that still meets your savings goal and protects your emergency money every month | Gives a clear upper limit |
+| **Recurring and one-time events** | Saves future events to your plan: monthly costs, one-time purchases, and changes to income or an expense | Keeps the plan realistic |
+| **What-if and comparison** | Tests an idea without saving it, or puts several options side by side | Lets you compare choices safely |
+| **AI assistant** | Understands everyday language, uses 10 financial tools and asks when details are missing | No forms or formulas to learn |
+| **Multilingual voice** | Turns speech into text and reads answers aloud in seven languages | Easier for people who prefer to speak |
 
-**Current status and limits**
-- Voice input and spoken replies have been evaluated manually in all seven languages, with 70 approved cases. See [Manual multilingual evaluation](#manual-multilingual-evaluation).
-- In the React interface (`frontend/`), choosing **Hinglish** also makes the assistant write its answers in Hinglish. For the other languages, the choice sets speech recognition and the reading voice; it does not translate answers. The assistant normally answers in the language of the question.
-- Replies longer than 2,500 characters are not read aloud.
-- Recordings, and the text of replies the user chooses to hear, are sent to Sarvam AI for processing.
+**What the simulation does not include:** interest, inflation and investment returns. Find My Limit gives a monthly amount, not a loan amount or interest rate.
 
-## Architecture
+## Technology and architecture
 
-This is the current code in the repository. It runs locally; see [Deployment](#deployment) for what is live.
+| Part | Technology |
+|---|---|
+| Web app | [React](https://react.dev/) 19 and [Vite](https://vite.dev/guide/) 8 |
+| Backend API | [FastAPI](https://fastapi.tiangolo.com/) on Python 3.13 |
+| Financial engine | Plain Python, in `src/engine/` |
+| AI assistant | OpenAI [Responses API](https://platform.openai.com/docs/api-reference/responses), model `gpt-6.1-terra` |
+| Financial tools | [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) Python SDK |
+| Voice | [Sarvam AI](https://docs.sarvam.ai/): Saaras and Bulbul |
+| Login and database | [Supabase](https://supabase.com/docs/guides/auth) Auth and PostgreSQL |
+| Hosting | AWS EC2 (Ubuntu), Docker Compose, Nginx, DuckDNS and Let's Encrypt |
 
-```text
-   +------------------------+
-   |  React + Vite frontend |
-   |  Login, profile, chat, |
-   |  voice                 |
-   +-----------+------------+
-               | /api + access token
-               v
-   +------------------------+        +------------------------+
-   |    FastAPI backend     |        |  Streamlit interface   |
-   |  Token check, profile, |        |  (older, still works)  |
-   |  chat and speech       |        |                        |
-   +-----------+------------+        +-----------+------------+
-               |                                 |
-               +----------------+----------------+
-                                |
-              +-----------------+-----------------+
-              v                                   v
-   +------------------------+        +------------------------+
-   |      OpenAI agent      |        |       Sarvam AI        |
-   |  GPT-6.1 Terra         |        |  Saaras: speech to text|
-   +-----------+------------+        |  Bulbul: text to speech|
-               v                     +------------------------+
-   +------------------------+
-   |   10 MCP tools         |
-   |   (same process)       |
-   +-----+------------+-----+
-         v            v
-   +------------+  +------------------------+
-   | Financial  |  | Supabase PostgreSQL    |
-   | engine     |  | Per-user data with RLS |
-   +------------+  +------------------------+
+```mermaid
+flowchart TB
+    User["User's browser<br/>React app"]
+    Nginx["Nginx on AWS EC2<br/>HTTPS"]
+    API["FastAPI backend<br/>checks the login token"]
+    Agent["AI agent"]
+    OpenAI["OpenAI model"]
+    MCP["10 MCP tools"]
+    Engine["Python financial engine"]
+    Auth["Supabase Auth"]
+    DB[("Supabase PostgreSQL<br/>Row Level Security")]
+    Sarvam["Sarvam AI<br/>Saaras and Bulbul"]
+
+    User -->|"sign up, log in"| Auth
+    User -->|"page and /api requests"| Nginx
+    Nginx -->|"/api/"| API
+    API -->|"verify token"| Auth
+    API -->|"profile"| DB
+    API -->|"voice"| Sarvam
+    API -->|"chat"| Agent
+    Agent <-->|"choose tool, explain result"| OpenAI
+    Agent --> MCP
+    MCP --> Engine
+    MCP -->|"this user's data only"| DB
 ```
 
-- **React + Vite frontend:** signs users in with Supabase Auth, then sends every other request to FastAPI. It never receives the OpenAI or Sarvam keys.
-- **FastAPI backend:** verifies the user's access token, then handles the profile, chat and speech requests.
-- **Agent and MCP tools:** the OpenAI agent chooses from 10 financial tools. The MCP server runs inside the Python process, not as a separate network service.
-- **Financial engine:** plain Python code does every calculation.
-- **Streamlit interface:** the earlier interface. It uses the same agent, engine and speech code directly, without going through FastAPI.
+**How a question is answered**
 
-### Authentication and per-user data
+1. React sends the question to FastAPI with the user's login token.
+2. FastAPI verifies the token and opens only that user's data.
+3. The OpenAI model chooses one or more tools. The agent allows up to five rounds of tool use for each question.
+4. The tools load the data and run the Python engine.
+5. The model explains the result in plain language.
 
-```text
-Browser ──login──▶ Supabase Auth ──verified session / access token──▶ FastAPI or Streamlit
-                                                                          │
-                          one repository per request, for the verified user only
-                                                                          ▼
-                       MCP tools ──▶ Supabase PostgreSQL (RLS: auth.uid() = user_id)
-```
+The agent, MCP tools and financial engine all run inside the FastAPI process. MCP is not a separate network service.
 
-- The React and Streamlit pages require login. Every API endpoint that uses financial data or calls OpenAI or Sarvam requires a valid access token.
-- The server takes the user's identity only from the verified Supabase session or token. It never accepts a user ID from the browser, the API caller or the AI model, and no MCP tool has a `user_id` parameter.
-- Database calls use the Supabase **publishable** key together with the user's own access token, so RLS applies to every query. The application never uses the service-role key.
-- User data is never kept in shared global variables.
-
-## Technology Stack
-
-- **Python 3.13**: application logic, financial calculations and simulation.
-- **React 19** and **Vite 8**: current web frontend, in plain JavaScript and CSS.
-- **Streamlit**: the earlier web interface, still available.
-- **FastAPI** and **Uvicorn**: REST API layer and ASGI server.
-- **OpenAI API (GPT-6.1 Terra)**: natural-language understanding and agent-driven tool use.
-- **Sarvam AI (Saaras and Bulbul)**: speech-to-text and text-to-speech for Indian languages.
-- **MCP Python SDK**: structured access to the financial tools.
-- **Supabase Auth and PostgreSQL**: email-and-password login and per-user data storage with Row Level Security.
-- **Pydantic**: API request and response validation.
-- **Pandas**: profile and expense-table handling.
-- **Pytest**: automated unit, API, security and application tests.
-- **Vitest** and **React Testing Library**: automated frontend tests.
-- **Docker** and **Docker Compose**: containerised Streamlit and FastAPI services.
-- **AWS EC2, Nginx, Let's Encrypt**: production hosting, reverse proxy and HTTPS.
-- **Git and GitHub**: version control and source hosting.
-
-## MCP Financial Tools
+<details>
+<summary><b>The 10 MCP tools</b></summary>
 
 | Tool | Purpose |
 |---|---|
-| `get_profile` | Retrieve the current financial profile |
-| `set_profile` | Create or replace the financial profile |
-| `add_expense` | Add an expense to the profile |
-| `add_event` | Save a planned financial event |
-| `update_event` | Update an existing event |
-| `remove_event` | Remove a saved event |
-| `simulate_current_scenario` | Simulate the saved financial scenario |
-| `simulate` | Simulate a hypothetical scenario |
-| `compare` | Compare alternative scenarios |
-| `find_limit` | Estimate an affordable additional monthly commitment |
+| `get_profile` | Read the financial profile |
+| `set_profile` | Replace the whole profile |
+| `add_expense` | Add a regular monthly expense |
+| `add_event` | Save a future event to the plan |
+| `update_event` | Change a saved event |
+| `remove_event` | Delete a saved event |
+| `simulate_current_scenario` | Project the saved plan |
+| `simulate` | Test an idea without saving it |
+| `compare` | Compare several scenarios |
+| `find_limit` | Find the largest affordable monthly payment |
 
-## FastAPI
+</details>
 
-The FastAPI application is defined in `api/main.py`.
+<details>
+<summary><b>API endpoints</b></summary>
 
-| Method | Endpoint | Authentication | Purpose |
+| Method and path | Purpose | Login needed |
+|---|---|---|
+| `GET /health` | Health check | No |
+| `POST /chat` | Ask the assistant | Yes |
+| `GET /profile` | Read the profile | Yes |
+| `PUT /profile` | Save the profile | Yes |
+| `GET /speech/languages` | List the voice languages | No |
+| `POST /speech/transcribe` | Speech to text | Yes |
+| `POST /speech/speak` | Text to speech | Yes |
+
+On the live site, each path starts with `/api`, for example `/api/health`. When running locally, interactive documentation is at <http://localhost:8000/docs>.
+
+</details>
+
+An earlier **Streamlit** interface is still in the repository (`app.py` and `pages/`). It uses the same engine and database, but the live site serves the React app.
+
+## Sarvam AI integration
+
+**Why Sarvam AI?** Many people find it easier to talk about money in their own language. Sarvam AI provides speech models for Indian languages, so users can speak a question and hear the answer.
+
+| Service | Model | Job in this app |
+|---|---|---|
+| **Saaras** ([speech to text](https://docs.sarvam.ai/api-reference-docs/speech-to-text/transcribe)) | `saaras:v4` | Turns a spoken question into text |
+| **Bulbul** ([text to speech](https://docs.sarvam.ai/api-reference-docs/text-to-speech/convert)) | `bulbul:v4-flash` | Reads an answer aloud |
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant App as React app
+    participant API as FastAPI
+    participant Sarvam as Sarvam AI
+    participant Agent as AI agent
+
+    User->>App: Speaks a question
+    App->>API: WAV recording and language
+    API->>Sarvam: Saaras speech to text
+    Sarvam-->>API: Text
+    API-->>App: Text
+    User->>App: Checks, edits and sends
+    App->>API: Question
+    API->>Agent: Question
+    Agent-->>API: Answer
+    API-->>App: Written answer
+    User->>App: Presses Listen
+    App->>API: Answer text and language
+    API->>Sarvam: Bulbul text to speech
+    Sarvam-->>API: WAV audio
+    API-->>App: Plays the answer
+```
+
+- **You stay in control.** The recognised text is shown first. Nothing goes to the assistant until you press **Send**.
+- **Audio is made only on request.** Bulbul is called when you press **Listen**. Pause, Resume and Stop are available, and replaying the same answer does not call Sarvam again.
+- **The key stays on the server.** The browser never receives the Sarvam key.
+
+### Supported languages
+
+| Language | Sarvam code | Saaras mode | Bulbul voice |
 |---|---|---|---|
-| `GET` | `/health` | Public | Health check |
-| `POST` | `/chat` | Required | Send a message to the financial agent |
-| `GET` | `/profile` | Required | Read the user's financial profile |
-| `PUT` | `/profile` | Required | Replace the user's financial profile |
-| `GET` | `/speech/languages` | Public | List the seven supported languages |
-| `POST` | `/speech/transcribe` | Required | Turn a voice recording into text (Saaras) |
-| `POST` | `/speech/speak` | Required | Turn text into speech (Bulbul) |
+| English | `en-IN` | `transcribe` | `aparna_en_companion` |
+| Hindi | `hi-IN` | `transcribe` | `aparna_hi_customer` |
+| Hinglish | `hi-IN` | `codemix` | `simran_enhi_customer` |
+| Marathi | `mr-IN` | `transcribe` | `neha_mr_narration` |
+| Gujarati | `gu-IN` | `transcribe` | `pooja_gu_customer` |
+| Odia | `od-IN` | `transcribe` | `ipsita_or_customer` |
+| Kannada | `kn-IN` | `transcribe` | `sahana_kn_customer` |
 
-The older live deployment has only `/health` and `/chat`, and its `/chat` does not accept `language`.
+**How the language choice works**
 
-Protected endpoints use a Supabase access token for a signed-in user:
+- It sets the language for speech recognition and the voice for reading answers.
+- It does **not** translate. The assistant normally answers in the language of the question.
+- **Hinglish is special:** the assistant is also told to write its answers in Hinglish, mixing Hindi and English.
 
-```http
-Authorization: Bearer YOUR_SUPABASE_ACCESS_TOKEN
-```
+**Limits:** the app stops recording at 29 seconds, and answers over 2,500 characters are not read aloud.
 
-The server verifies the token's signature and expiry with Supabase and checks its issuer, audience and role before running any request.
+The team also tested the voice features by hand: 70 approved cases across the seven languages. See the [evaluation record](evaluation/README.md).
 
-### `POST /chat`
+## Run the project locally
 
-```json
-{
-  "message": "Can I afford a car EMI of 12000 per month?",
-  "new_conversation": false,
-  "language": "English"
-}
-```
+### 1. Prerequisites
 
-| Field | Type | Required | Rules and behaviour |
-|---|---|---|---|
-| `message` | string | Yes | At least one character. |
-| `new_conversation` | boolean | No, default `false` | `true` starts a new conversation instead of continuing the saved one. Must be a real JSON boolean, not text or a number. |
-| `language` | string or `null` | No, default `null` | Exactly one of `English`, `Hindi`, `Hinglish`, `Marathi`, `Gujarati`, `Odia` or `Kannada` (case-sensitive). |
+- [Git](https://git-scm.com/)
+- [Python 3.13](https://www.python.org/downloads/)
+- [Node.js](https://nodejs.org/en/download) 22.12 or newer
+- Accounts with OpenAI and Supabase, plus Sarvam AI for voice
 
-- `Hinglish` adds instructions that make the agent answer in Hinglish. The other values, `null` or leaving the field out add nothing, and the agent normally answers in the language of the message.
-- Any other field is rejected with `422`. The server stores and manages the conversation ID for each user.
-
-The response contains the agent's `answer` and a `response_id`, which can be `null`.
-
-### Profile and speech requests
-
-- **`GET /profile`** returns `monthly_salary`, `other_income`, `current_savings`, `monthly_savings_goal`, `minimum_buffer`, and four expense groups: `fixed_expenses`, `essential_expenses`, `flexible_expenses` and `other_expenses`. Each group maps expense names to amounts.
-- **`PUT /profile`** takes `profile` (the new values) and `loaded_profile` (the values the form started from), both in that format. If the saved profile has changed in the meantime, nothing is overwritten and the answer is `409`.
-- **`POST /speech/transcribe?language=Marathi`** takes a WAV recording as the raw request body, up to 5 MB and 30 seconds. It returns `{"text": "..."}`.
-- **`POST /speech/speak`** takes `text` (up to 2,500 characters) and `language`. It returns a WAV file.
-
-### Status codes
-
-| Status | Meaning |
-|---|---|
-| `200` | Success |
-| `401` | Authentication required (missing, invalid or expired token) |
-| `403` | Access not permitted by the database |
-| `409` | The saved profile changed after it was loaded (`PUT /profile`) |
-| `413` | Recording larger than 5 MB (`/speech/transcribe`) |
-| `422` | Invalid request, or a voice request that could not be completed |
-| `500` | Unexpected server error, or missing server settings |
-| `503` | Supabase temporarily unavailable |
-
-Interactive API documentation (when running locally):
-
-- Swagger UI: [http://localhost:8000/docs](http://localhost:8000/docs)
-- OpenAPI schema: [http://localhost:8000/openapi.json](http://localhost:8000/openapi.json)
-- Health check: [http://localhost:8000/health](http://localhost:8000/health)
-
-## Project Structure
-
-```text
-amazon-financial-agent/
-├── frontend/                      # React + Vite frontend
-│   ├── src/
-│   │   ├── App.jsx                # Page layout and navigation
-│   │   ├── LoginPage.jsx          # Login and sign-up
-│   │   ├── ProfilePage.jsx        # Financial profile form
-│   │   ├── AssistantPage.jsx      # Chat, voice and language choice
-│   │   ├── api.js                 # Requests to FastAPI
-│   │   └── supabase.js            # Supabase login client
-│   ├── tests/                     # Frontend tests
-│   ├── package.json
-│   └── vite.config.js             # Build settings and local /api proxy
-├── app.py                         # Streamlit: profile setup
-├── pages/
-│   └── 2_AI_Financial_Assistant.py  # Streamlit: AI assistant chat
-├── streamlit_auth.py              # Streamlit: login, sign-up and sessions
-├── speech_player.py               # Streamlit: Listen, Pause, Resume, Stop
-├── api/
-│   ├── main.py                    # FastAPI app and all endpoints
-│   └── auth.py                    # Access-token verification
-├── src/
-│   └── engine/
-│       ├── llm_agent.py           # OpenAI agent and tool routing
-│       ├── speech.py              # Sarvam speech to text and text to speech
-│       ├── mcp_server.py          # The 10 MCP financial tools
-│       ├── repository.py          # Per-user storage layer
-│       ├── supabase_repository.py # Per-user Supabase storage
-│       ├── supabase_config.py     # Supabase connection settings
-│       ├── models.py              # Profile, expense and event models
-│       ├── calculations.py        # Core financial calculations
-│       ├── simulation.py          # Month-by-month projections
-│       ├── comparison.py          # Scenario comparison
-│       ├── find_limit.py          # Affordable-commitment search
-│       └── summary.py             # Result summaries
-├── supabase/
-│   ├── schema.sql                 # Tables and Row Level Security policies
-│   └── replace_profile_function.sql
-├── tests/                         # Unit, API, security and evaluation tests
-│   └── evaluation_cases_30.json   # 30-case agent evaluation dataset
-├── evaluation/                    # Manual multilingual voice evaluation (70 cases)
-├── evaluation_runner.py           # Scores recorded agent traces
-├── evaluation_traces.jsonl
-├── AWS_DEPLOYMENT_GUIDE.md
-├── requirements.txt
-├── Dockerfile
-├── compose.yaml
-└── .dockerignore
-```
-
-## Run Locally
-
-You need Python 3.13. For the React frontend you also need Node.js 22.12 or newer.
-
-### 1. Clone the repository
+### 2. Clone the repository
 
 ```bash
 git clone https://github.com/Abhilitcode/amazon-financial-agent.git
 cd amazon-financial-agent
 ```
 
-### 2. Create and activate a virtual environment
+### 3. Set up Supabase
 
-For example, on Ubuntu / WSL:
+1. Create a project in the [Supabase dashboard](https://supabase.com/dashboard).
+2. In the SQL Editor, run [`supabase/schema.sql`](supabase/schema.sql), then [`supabase/replace_profile_function.sql`](supabase/replace_profile_function.sql).
+3. In the Authentication settings, turn on email sign-in and **Confirm email**. Set the minimum password length to 8.
+4. Set the **Site URL** to `http://localhost:5173`. Confirmation emails link to this address.
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-```
+### 4. Create the `.env` file
 
-### 3. Install dependencies
-
-```bash
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-pip install pytest
-```
-
-### 4. Set up Supabase
-
-1. Create a Supabase project.
-2. In the SQL Editor, run `supabase/schema.sql`, then `supabase/replace_profile_function.sql`. Together they create the tables, Row Level Security policies and the profile-saving function.
-3. Under Authentication, enable email-and-password sign-in. Keep **Confirm email** turned on, and set the minimum password length to **8** (the app checks the same length).
-4. Set the Site URL and redirect URLs to the address where the app runs (for local testing, `http://localhost:5173` for React or `http://localhost:8501` for Streamlit).
-
-### 5. Configure environment variables
-
-Create a local `.env` file in the project root:
-
-```env
-OPENAI_API_KEY=YOUR_OPENAI_API_KEY
-SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
-SUPABASE_PUBLISHABLE_KEY=YOUR_SUPABASE_PUBLISHABLE_KEY
-SARVAM_API_KEY=YOUR_SARVAM_API_KEY
-```
-
-| Variable | Used by | Needed for |
-|---|---|---|
-| `OPENAI_API_KEY` | Python only | The assistant; the backend does not start without it |
-| `SUPABASE_URL` | Python and React | Login and user data |
-| `SUPABASE_PUBLISHABLE_KEY` | Python and React | Login and user data |
-| `SARVAM_API_KEY` | Python only | Voice input and spoken replies; typed chat works without it |
-
-React reads only the two Supabase settings from this same file. They are built into the public web page, so never use a secret key there.
-
-Use the **publishable** key (`sb_publishable_...`) or the legacy `anon` key; the application accepts only these low-privilege keys.
-
-Keep `.env` private and out of version control.
-
-### 6. Start the FastAPI backend
-
-With the virtual environment active, from the project root:
+From the project's main folder:
 
 ```bash
-uvicorn api.main:app --host 127.0.0.1 --port 8000
+# macOS or Linux
+cp .env.example .env
 ```
 
-Open [http://localhost:8000/docs](http://localhost:8000/docs) to explore and test the API.
+```powershell
+# Windows PowerShell
+Copy-Item .env.example .env
+```
 
-### 7. Start the React frontend
+Open `.env` and replace the placeholders. See [Environment variables](#environment-variables-and-api-keys).
 
-In a second terminal:
+### 5. Start the backend (terminal 1)
+
+Run these from the project's main folder. The folder name `.amazon_env` is already ignored by Git and Docker.
+
+**macOS or Linux**
+
+```bash
+python3.13 -m venv .amazon_env
+source .amazon_env/bin/activate
+python -m pip install -r requirements.txt
+python -m uvicorn api.main:app --port 8000
+```
+
+**Windows PowerShell**
+
+```powershell
+py -3.13 -m venv .amazon_env
+.\.amazon_env\Scripts\python.exe -m pip install -r requirements.txt
+.\.amazon_env\Scripts\python.exe -m uvicorn api.main:app --port 8000
+```
+
+### 6. Start the frontend (terminal 2)
+
+Open a second terminal in the project's main folder:
 
 ```bash
 cd frontend
@@ -434,126 +270,258 @@ npm install
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173), sign up, confirm your email, then log in. During development, Vite passes requests starting with `/api` to FastAPI on port 8000. On Windows PowerShell, use `npm.cmd` if `npm` is blocked.
+If PowerShell blocks `npm`, use `npm.cmd` instead.
 
-`npm run build` creates the production files in `frontend/dist/`.
+### 7. Open the app
 
-### 8. Optional: start the Streamlit interface
+| What | Address |
+|---|---|
+| Web app | <http://localhost:5173> |
+| API documentation | <http://localhost:8000/docs> |
+| API health check | <http://localhost:8000/health> |
 
-It does not need FastAPI or React:
+During development, Vite passes `/api` requests to the backend on port 8000. Press `Ctrl + C` in each terminal to stop.
 
-```bash
-streamlit run app.py
-```
+## Environment variables and API keys
 
-Open [http://localhost:8501](http://localhost:8501).
+All settings live in one `.env` file in the project's main folder. [`.env.example`](.env.example) is a safe template.
 
-## Run with Docker Compose
+| Variable | Used for | Where to get it | Required |
+|---|---|---|---|
+| `OPENAI_API_KEY` | The AI assistant | [OpenAI API keys](https://platform.openai.com/api-keys) | Yes. The backend does not start without it |
+| `SUPABASE_URL` | Login and database | Your Supabase project's API settings | Yes |
+| `SUPABASE_PUBLISHABLE_KEY` | Login and database | Your Supabase project's API keys (`sb_publishable_...`, or the older `anon` key) | Yes |
+| `SARVAM_API_KEY` | Voice input and spoken answers | [Sarvam AI dashboard](https://dashboard.sarvam.ai/) | For voice only |
 
-Install Docker and the Docker Compose plugin, then create the root `.env` file with `OPENAI_API_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and, for voice features, `SARVAM_API_KEY` (see step 5 above).
+- **Never commit `.env`.** Git and Docker builds already ignore it.
+- **The two Supabase values are public by design.** They are built into the web page. Never put a Supabase secret or `service_role` key there; the app refuses them.
+- **The OpenAI and Sarvam keys stay on the server.** The frontend build never reads them.
 
-Docker Compose runs FastAPI and the Streamlit interface. **It does not include the React frontend yet**; start that separately as in step 7 above.
+## Database and authentication
 
-Both services are published on `127.0.0.1`, so they are reached from the same machine or through a reverse proxy such as Nginx.
+**Login.** Supabase Auth handles sign-up, email confirmation and login. The browser then sends a login token with each request, and FastAPI checks its signature, expiry, issuer, audience and role.
 
-Build the images and start both services:
+**What is stored**
 
-```bash
-docker compose up --build -d
-```
+| Table | Contents |
+|---|---|
+| `financial_profiles` | Income, savings, savings goal and emergency money |
+| `profile_expenses` | Monthly expenses, by group |
+| `scenario_events` | Future events in the saved plan |
+| `chat_sessions` | The ID of the latest OpenAI response, used to continue a conversation |
 
-| Service | Container | Local URL |
-|---|---|---|
-| Streamlit | `financial-agent-streamlit` | [http://localhost:8501](http://localhost:8501) |
-| FastAPI | `financial-agent-api` | [http://localhost:8000/docs](http://localhost:8000/docs) |
+The app does not save chat messages or voice recordings in its database. Questions, and the financial data needed to answer them, are sent to OpenAI. Voice recordings, and answers you choose to hear, are sent to Sarvam AI.
 
-Useful Docker Compose commands:
+**How each user's data stays separate**
 
-```bash
-# Start existing services in the background
-docker compose up -d
-
-# Rebuild images after code, dependency, or Dockerfile changes
-docker compose up --build -d
-
-# Check service/container status
-docker compose ps
-
-# Follow service logs
-docker compose logs -f
-
-# Stop and remove the Compose containers and network
-docker compose down
-```
-
-The Dockerfile builds the Python application image. The Compose file defines separate Streamlit and FastAPI services, each with its own startup command and port. The root `.env` file is passed to the containers through Compose and kept out of the Docker build context by `.dockerignore`.
+1. **The server decides who you are.** The user ID comes only from the verified token, never from the request or the AI model.
+2. **The tools are limited.** Each request gets tools connected to one user's data. No tool accepts a user ID.
+3. **The database checks again.** [Row Level Security (RLS)](https://supabase.com/docs/guides/database/postgres/row-level-security) is a PostgreSQL rule applied to every row: you can read or change it only if it belongs to you. There are 16 such policies, covering reading, creating, updating and deleting in all four tables.
 
 ## Deployment
 
-| Version | Status |
-|---|---|
-| Streamlit interface + FastAPI (`/health`, `/chat`) | **Live** at [smart-finance-hub.duckdns.org](https://smart-finance-hub.duckdns.org) |
-| React frontend + current FastAPI backend | **Runs locally; not deployed yet** |
+**Production URL: <https://smart-finance-hub.duckdns.org/>**
 
-The live Streamlit version runs on an **AWS EC2 Ubuntu** instance with Docker Compose. **Nginx** serves as the reverse proxy for the Streamlit frontend and the FastAPI service, the custom domain is configured through **DuckDNS**, and **HTTPS** is provided by Let's Encrypt and Certbot.
+```text
+Browser ──HTTPS──▶ Nginx on AWS EC2 ──┬── /      ▶ React files (static)
+                                      └── /api/  ▶ FastAPI container (127.0.0.1:8000)
+```
 
-The [AWS Deployment Guide](AWS_DEPLOYMENT_GUIDE.md) walks through the setup of the live Streamlit version: EC2 provisioning, Docker, Nginx, DNS, HTTPS and useful operational commands.
+The API container is reachable only from the server itself, so public traffic must pass through Nginx.
 
-## Testing and Evaluation
+The steps below use placeholders such as `YOUR_SERVER`. The [AWS Deployment Guide](AWS_DEPLOYMENT_GUIDE.md) explains EC2, Docker, DNS and HTTPS in more detail. It was written for the earlier Streamlit version, so follow this section for the React files and Nginx routes.
 
-### Automated tests
+### 1. Prepare the server
 
-Run the backend tests from the repository root:
+1. Create an Ubuntu EC2 instance. Allow ports 80 and 443 publicly, and SSH only from your own IP address.
+2. Install [Docker with the Compose plugin](https://docs.docker.com/engine/install/ubuntu/), Git and Nginx.
+3. Point a [DuckDNS](https://www.duckdns.org/) domain to the server's public IP address.
+4. Set the Supabase **Site URL** to your public HTTPS address.
+
+### 2. Start the backend (on the server)
 
 ```bash
+git clone https://github.com/Abhilitcode/amazon-financial-agent.git
+cd amazon-financial-agent
+cp .env.example .env
+nano .env        # enter the real values here
+chmod 600 .env
+docker compose up --build -d api
+```
+
+[`compose.yaml`](compose.yaml) defines two services built from the same [`Dockerfile`](Dockerfile):
+
+| Service | Purpose | Local port |
+|---|---|---|
+| `api` | FastAPI backend | 8000 |
+| `streamlit` | Earlier interface, optional | 8501 |
+
+### 3. Build and upload the frontend (on your computer)
+
+Node.js is not needed on the server. The build reads the two Supabase values from your local `.env`.
+
+```bash
+cd frontend
+npm install
+npm run build
+scp -i YOUR_KEY.pem -r dist ubuntu@YOUR_SERVER:/tmp/smart-finance-hub
+```
+
+Then, on the server:
+
+```bash
+sudo mkdir -p /var/www/smart-finance-hub
+sudo cp -r /tmp/smart-finance-hub/. /var/www/smart-finance-hub/
+rm -r /tmp/smart-finance-hub
+```
+
+### 4. Configure Nginx (on the server)
+
+Example site configuration:
+
+```nginx
+server {
+    listen 80;
+    server_name YOUR_DOMAIN;
+
+    root /var/www/smart-finance-hub;
+    index index.html;
+
+    location / {
+        try_files $uri /index.html;
+    }
+
+    # The final slash removes /api: /api/health becomes /health.
+    location /api/ {
+        proxy_pass http://127.0.0.1:8000/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        client_max_body_size 5m;    # voice recordings
+        proxy_read_timeout 120s;    # longer AI answers
+    }
+}
+```
+
+Check the configuration, reload Nginx, then add a free HTTPS certificate with [Certbot](https://certbot.eff.org/):
+
+```bash
+sudo nginx -t
+sudo systemctl reload nginx
+sudo certbot --nginx -d YOUR_DOMAIN
+```
+
+HTTPS is required: browsers block the microphone on public sites without it.
+
+### 5. Check and maintain
+
+```bash
+curl https://YOUR_DOMAIN/api/health      # should report "healthy"
+docker compose ps                        # container status
+docker compose logs --tail 100 api       # recent backend logs
+sudo systemctl status nginx              # web server status
+sudo tail -n 50 /var/log/nginx/error.log # web server errors
+sudo certbot renew --dry-run             # test certificate renewal
+```
+
+To release a new version, run `git pull` and `docker compose up --build -d api` on the server, then repeat step 3 if the frontend changed.
+
+## Testing
+
+| Suite | Latest result |
+|---|---|
+| Backend | **967 passed, 13 skipped** |
+| Frontend | **32 passed** |
+
+**Backend**, from the project's main folder, using the Python environment from the local setup:
+
+```bash
+# macOS or Linux
+python -m pip install pytest
 python -m pytest tests -q
 ```
 
-Latest backend run: **967 passed, 13 skipped**. The 13 skipped tests are the optional live Supabase tests described below.
+```powershell
+# Windows PowerShell
+.\.amazon_env\Scripts\python.exe -m pip install pytest
+.\.amazon_env\Scripts\python.exe -m pytest tests -q
+```
 
-Run the frontend tests from the `frontend/` folder (setup is in the [frontend README](frontend/README.md)):
+**Frontend**, from the `frontend` folder, after `npm install`:
 
 ```bash
 npm test
 ```
 
-Latest frontend run: **32 passed**. These tests use a fake server, with no real login, OpenAI or Sarvam calls.
+- **No paid calls.** The default tests replace OpenAI, Sarvam and Supabase with fakes. The backend tests still expect `OPENAI_API_KEY` to be set in `.env`.
+- **Privacy is tested.** The tests check that one user cannot read or change another user's data, and that invalid or expired tokens are refused.
+- **The 13 skipped tests are optional.** They use a real Supabase project and run only when `RUN_LIVE_SUPABASE_TESTS=1` is set and a private `.env.test` file exists. See [`tests/test_supabase_live.py`](tests/test_supabase_live.py).
+- **Browser needed.** The Streamlit audio-player tests are also skipped if Chrome or Edge is not installed.
 
-The authentication and per-user data tests run fully offline, with Supabase and OpenAI replaced by local fakes. They include two-user security tests (confirming that one user's token can never read or change another user's data) and checks for missing, invalid, expired and tampered tokens.
-
-The voice tests never call Sarvam. `tests/test_speech_player.py` runs the playback buttons in headless Chrome or Edge, and is skipped if neither is installed.
-
-`tests/test_supabase_live.py` contains optional tests against a real Supabase project. They run when `RUN_LIVE_SUPABASE_TESTS=1` is set and a local `.env.test` file holds the two test accounts; `.env.test` stays out of Git and Docker images.
-
-### Manual multilingual evaluation
-
-The [`evaluation/`](evaluation/README.md) folder documents the completed manual evaluation of voice input and spoken replies: **70 approved cases**, with five Sarvam Saaras speech-to-text and five Sarvam Bulbul text-to-speech cases in each of the seven languages.
-
-This is separate from the automated tests above, which never call Sarvam and do not measure transcription or speech quality. The sentences in the folder are representative examples written for documentation, not transcripts of the original test sessions.
-
-### Agent evaluation
-
-A 30-case evaluation dataset and scoring script check recorded agent traces for correct tool selection, clarification behaviour, required arguments, and whether a request should leave saved data unchanged.
+**AI tool selection** is scored separately, using recorded conversations: **28 of 30 cases passed**. The two failures are both cases where the assistant was expected to save an event but did not call the tool.
 
 ```bash
 python evaluation_runner.py --dataset tests/evaluation_cases_30.json --traces evaluation_traces.jsonl
 ```
 
-Result: **28/30 (93.3%)** on the recorded traces. Two event-saving scenarios, a recurring car EMI and a one-time laptop purchase, were also verified end to end in the Streamlit application.
+## Project structure
 
-## How It Works
+```text
+amazon-financial-agent/
+├── frontend/                 React web app
+│   ├── src/                  Screens, API calls, recording and playback
+│   ├── tests/                Frontend tests
+│   └── vite.config.js        Build settings and local /api proxy
+├── api/
+│   ├── main.py               FastAPI endpoints
+│   └── auth.py               Login token checks
+├── src/engine/
+│   ├── llm_agent.py          AI agent and its instructions
+│   ├── mcp_server.py         The 10 financial tools
+│   ├── simulation.py         Month-by-month projection
+│   ├── find_limit.py         Find My Limit
+│   ├── comparison.py         Scenario comparison
+│   ├── speech.py             Sarvam AI: Saaras and Bulbul
+│   └── supabase_repository.py  Reads and saves one user's data
+├── supabase/                 Database tables, security rules and function
+├── tests/                    Backend tests
+├── evaluation/               Manual voice evaluation, by language
+├── app.py, pages/            Earlier Streamlit interface
+├── Dockerfile, compose.yaml  Container setup
+├── .env.example              Settings template
+└── AWS_DEPLOYMENT_GUIDE.md   Detailed server guide
+```
 
-1. The user signs in, then sets up a financial profile or sends a request in the React or Streamlit interface. React sends it through FastAPI. The server verifies the user's identity with Supabase and opens that user's own data.
-2. The agent interprets the request and decides whether to ask a clarifying question or call a financial tool.
-3. The MCP tool layer connects the agent to structured financial operations.
-4. The Python engine validates and processes the profile, expenses and financial events.
-5. The simulation and comparison modules calculate projected cash flow and savings.
-6. The agent returns a clear explanation of the result.
+<!-- HACKATHON SECTION START: temporary. To remove it, delete everything from this line to "HACKATHON SECTION END". Nothing else refers to it. -->
+
+---
+
+## Sarvam Year-End Hackathon 2026
+
+> *Temporary section, for hackathon judging.*
+
+**Track:** Resolution 03 – Save More Money
+
+**How it helps people save more.** Saving often fails because the effect of a new expense is hard to see in advance. Smart Finance Hub shows it before the money is spent:
+
+- **Find My Limit** gives the largest new monthly payment that still meets the user's savings goal.
+- **What-if simulation** shows the effect of a decision on savings, month by month.
+- **Comparison** shows which option leaves more savings.
+
+**What Sarvam AI adds.** Saaras and Bulbul let people ask about their money and hear the answer in English, Hindi, Hinglish, Marathi, Gujarati, Odia or Kannada. This helps those who find typing or English a barrier. See [Sarvam AI integration](#sarvam-ai-integration).
+
+**Try it in two minutes:** open the [live app](https://smart-finance-hub.duckdns.org/), save a profile, choose a voice language, and ask *"What is the most I can safely spend on a new monthly payment?"*
+
+---
+
+<!-- HACKATHON SECTION END -->
 
 ## Disclaimer
 
-This application provides illustrative financial simulations for educational and planning purposes. It does not provide professional financial, investment, lending or tax advice. Please verify assumptions and consult a qualified professional before making significant financial decisions.
+Results are estimates for learning and planning. They are not professional financial, investment, lending or tax advice.
 
 ## License
 
-This project is licensed under the MIT License. See the [`LICENSE`](LICENSE) file for details.
+Released under the [MIT License](LICENSE).
