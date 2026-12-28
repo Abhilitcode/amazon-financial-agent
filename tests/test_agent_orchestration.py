@@ -304,3 +304,35 @@ def test_chat_does_not_store_the_conversation_id(monkeypatch):
 
     assert response_id == "response_2"
     assert repository.get_previous_response_id() is None
+
+
+# -------------------------------
+# Response language (OpenAI is fake: this checks the instructions we send,
+# not how the real model writes)
+# -------------------------------
+
+def test_hinglish_rules_are_sent_with_every_openai_call(monkeypatch):
+    requests = fake_model_calls_tool(monkeypatch, "get_profile", {})
+    asyncio.run(
+        agent.chat("मेरी income कितनी है?", InMemoryRepository(), "previous_1", "Hinglish")
+    )
+
+    assert len(requests) == 2  # the question, then the tool result
+    for request in requests:
+        # The financial rules are all still there, with Hinglish added after.
+        assert request["instructions"] == agent.INSTRUCTIONS + agent.HINGLISH_INSTRUCTIONS
+    assert "Devanagari" in agent.HINGLISH_INSTRUCTIONS
+    assert "Latin script" in agent.HINGLISH_INSTRUCTIONS
+
+
+@pytest.mark.parametrize(
+    "language", [None, "English", "Hindi", "Marathi", "Gujarati", "Odia", "Kannada"]
+)
+def test_other_languages_send_the_same_requests_as_before(monkeypatch, language):
+    requests = fake_model_calls_tool(monkeypatch, "get_profile", {})
+    asyncio.run(agent.chat("Hi", InMemoryRepository(), "previous_1", language))
+
+    assert len(requests) == 2
+    for request in requests:
+        assert request["instructions"] == agent.INSTRUCTIONS
+        assert "language" not in request

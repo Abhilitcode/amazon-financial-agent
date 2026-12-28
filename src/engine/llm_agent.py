@@ -118,6 +118,37 @@ Do not claim a change succeeded unless the tool succeeds.
 Explain results using actual tool outputs.
 """
 
+# Added after INSTRUCTIONS only when the user selected Hinglish.
+HINGLISH_INSTRUCTIONS = """
+RESPONSE LANGUAGE: The user selected Hinglish. Write every reply in natural,
+conversational Hinglish, including clarification questions, headings, lists
+and tables. This applies whatever language or script the user writes in, and
+whatever language earlier messages in the conversation used.
+- Write Hindi words in Devanagari script.
+- Write English words and technical or financial terms in Latin script
+  (for example: income, expenses, savings, month, profile, plan). Do not
+  translate them into formal Hindi or spell them in Devanagari.
+- Mix Hindi and English naturally within sentences. Never reply entirely in
+  Hindi or entirely in English.
+- Tool names, tool arguments and saved names are not affected by this rule.
+
+Example of the writing style only. Its amounts are not real data:
+आपकी monthly income ₹60,000 है। आपके monthly expenses ₹25,000 हैं। आप हर month ₹10,000 save कर सकते हैं।
+"""
+
+
+def build_instructions(language=None):
+    """Return the system instructions for the selected language.
+
+    Only Hinglish adds anything. Every other language, or none, gets
+    exactly INSTRUCTIONS.
+    """
+
+    if language == "Hinglish":
+        return INSTRUCTIONS + HINGLISH_INSTRUCTIONS
+
+    return INSTRUCTIONS
+
 
 async def get_openai_tools(mcp_client):
     tool_list = await mcp_client.list_tools()  
@@ -133,17 +164,24 @@ async def get_openai_tools(mcp_client):
     ]
 
 
-async def chat(user_message, repository, previous_response_id=None):
+async def chat(
+    user_message, repository, previous_response_id=None, language=None
+):
     """Process one user message and return (answer, response_id).
 
     `repository` holds ONE user's financial data. The backend chooses it
     from the verified identity; the MCP tools can only use this
     repository. The caller keeps and passes `previous_response_id`.
+    `language` is the selected language name; only "Hinglish" changes
+    how the answer is written.
     """
 
     request_id = uuid.uuid4().hex
     request_start_time = time.perf_counter()
     request_outcome = "exception"
+    # Sent with every OpenAI call below: OpenAI does not carry instructions
+    # over from the previous response.
+    instructions = build_instructions(language)
 
     logger.info(
         "REQUEST START | request_id=%s",
@@ -159,7 +197,7 @@ async def chat(user_message, repository, previous_response_id=None):
                     openai_client,
                     request_id,
                     model=OPENAI_MODEL,
-                    instructions=INSTRUCTIONS,
+                    instructions=instructions,
                     input=user_message,
                     tools=tools,
                 )
@@ -168,7 +206,7 @@ async def chat(user_message, repository, previous_response_id=None):
                     openai_client,
                     request_id,
                     model=OPENAI_MODEL,
-                    instructions=INSTRUCTIONS,
+                    instructions=instructions,
                     previous_response_id=previous_response_id,
                     input=user_message,
                     tools=tools,
@@ -264,7 +302,7 @@ async def chat(user_message, repository, previous_response_id=None):
                     openai_client,
                     request_id,
                     model=OPENAI_MODEL,
-                    instructions=INSTRUCTIONS,
+                    instructions=instructions,
                     previous_response_id=response.id,
                     input=tool_outputs,
                     tools=tools,
